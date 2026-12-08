@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Moon, Sun, Languages, Check, LogOut, User as UserIcon, Loader2, Upload, Trash2 } from "lucide-react";
+import { Moon, Sun, Languages, Check, LogOut, User as UserIcon, Loader2, Upload, Trash2, Download } from "lucide-react";
+import { accountApi } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -10,6 +11,8 @@ import { dateLocale } from "@/lib/dateLocale";
 import { type Lang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+
+const PROVIDER_NAME: Record<string, string> = { google: "Google", github: "GitHub", email: "e-posta" };
 
 export function SettingsPage() {
   const { theme, toggle } = useTheme();
@@ -22,6 +25,24 @@ export function SettingsPage() {
   const [saved, setSaved] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const hasAvatar = !!user?.avatar_url && !avatarFailed;
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteEmail, setDeleteEmail] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const deleteAccount = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await accountApi.deleteAccount(deleteEmail);
+      window.location.href = "/";
+    } catch {
+      setDeleteError(t("settings.deleteError"));
+      setDeleting(false);
+    }
+  };
 
   const dirty = displayName !== (user?.display_name ?? "");
 
@@ -86,8 +107,8 @@ export function SettingsPage() {
               className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-full"
               title={t("settings.changePhoto")}
             >
-              {user?.avatar_url ? (
-                <img src={user.avatar_url} alt="" className="h-16 w-16 rounded-full object-cover" />
+              {hasAvatar ? (
+                <img src={user!.avatar_url!} alt="" referrerPolicy="no-referrer" onError={() => setAvatarFailed(true)} className="h-16 w-16 rounded-full object-cover" />
               ) : (
                 <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/20 text-xl font-semibold text-primary">
                   {initial}
@@ -102,9 +123,9 @@ export function SettingsPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
                   {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                  {uploading ? t("settings.uploading") : user?.avatar_url ? t("settings.changePhoto") : t("settings.uploadPhoto")}
+                  {uploading ? t("settings.uploading") : hasAvatar ? t("settings.changePhoto") : t("settings.uploadPhoto")}
                 </Button>
-                {user?.avatar_url && !uploading && (
+                {hasAvatar && !uploading && (
                   <Button variant="ghost" size="sm" onClick={removeAvatar} className="text-muted-foreground hover:text-danger">
                     <Trash2 className="mr-1.5 h-3.5 w-3.5" /> {t("settings.removePhoto")}
                   </Button>
@@ -190,13 +211,23 @@ export function SettingsPage() {
               {theme === "dark" ? <Moon className="h-4 w-4 text-muted-foreground" /> : <Sun className="h-4 w-4 text-muted-foreground" />}
               <span className="text-sm font-medium">{t("settings.theme")}</span>
             </div>
-            <Button variant="outline" size="sm" onClick={toggle}>
-              {theme === "dark" ? (
-                <><Sun className="mr-2 h-4 w-4" /> {t("settings.lightMode")}</>
-              ) : (
-                <><Moon className="mr-2 h-4 w-4" /> {t("settings.darkMode")}</>
-              )}
-            </Button>
+            <div role="radiogroup" aria-label={t("settings.theme")} className="flex gap-1 rounded-md border p-0.5">
+              {(["light", "dark"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  role="radio"
+                  aria-checked={theme === mode}
+                  onClick={() => { if (theme !== mode) toggle(); }}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors",
+                    theme === mode ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {mode === "light" ? <Sun className="h-3.5 w-3.5" aria-hidden /> : <Moon className="h-3.5 w-3.5" aria-hidden />}
+                  {t(mode === "light" ? "settings.themeLight" : "settings.themeDark")}
+                </button>
+              ))}
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -209,6 +240,8 @@ export function SettingsPage() {
         <CardContent>
           <button
             type="button"
+            role="switch"
+            aria-checked={hideCompleted}
             onClick={() => setHideCompleted(!hideCompleted)}
             className="flex w-full items-center justify-between gap-3 text-left"
           >
@@ -241,11 +274,57 @@ export function SettingsPage() {
         <CardContent className="space-y-3">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <UserIcon className="h-4 w-4" />
-            {t("settings.signedInWith", { provider: user?.provider ?? "email" })}
+            {t("settings.signedInWith", { provider: PROVIDER_NAME[user?.provider ?? "email"] ?? user?.provider ?? "" })}
           </div>
-          <Button variant="outline" size="sm" onClick={logout}>
-            <LogOut className="mr-2 h-4 w-4" /> {t("nav.signOut")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={logout}>
+              <LogOut className="mr-2 h-4 w-4" /> {t("nav.signOut")}
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <a href={accountApi.exportUrl} download>
+                <Download className="mr-2 h-4 w-4" aria-hidden /> {t("settings.exportData")}
+              </a>
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">{t("settings.exportHint")}</p>
+
+          <div className="border-t pt-3">
+            {!confirmDelete ? (
+              <Button variant="ghost" size="sm" className="text-danger hover:bg-danger-soft hover:text-danger" onClick={() => setConfirmDelete(true)}>
+                <Trash2 className="mr-2 h-4 w-4" aria-hidden /> {t("settings.deleteAccount")}
+              </Button>
+            ) : (
+              <div className="space-y-2 rounded-lg border border-danger/40 bg-danger-soft/40 p-3">
+                <p className="text-sm font-medium text-danger">{t("settings.deleteAccount")}</p>
+                <p className="text-xs text-muted-foreground">{t("settings.deleteWarning")}</p>
+                <label className="block space-y-1 text-xs">
+                  <span>{t("settings.deleteConfirmLabel", { email: user?.email ?? "" })}</span>
+                  <input
+                    type="email"
+                    value={deleteEmail}
+                    onChange={(e) => setDeleteEmail(e.target.value)}
+                    autoComplete="off"
+                    className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+                  />
+                </label>
+                {deleteError && <p role="alert" className="text-xs text-danger">{deleteError}</p>}
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    disabled={deleting || deleteEmail.trim().toLowerCase() !== (user?.email ?? "").toLowerCase()}
+                    onClick={deleteAccount}
+                  >
+                    {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+                    {t("settings.deleteForever")}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setConfirmDelete(false); setDeleteEmail(""); }}>
+                    {t("common.cancel")}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
         </CardContent>
       </Card>
 
@@ -256,7 +335,6 @@ export function SettingsPage() {
         </CardHeader>
         <CardContent className="text-xs text-muted-foreground space-y-1">
           <p>Life Planner v0.1.0</p>
-          <p>React + FastAPI + PostgreSQL</p>
         </CardContent>
       </Card>
     </div>

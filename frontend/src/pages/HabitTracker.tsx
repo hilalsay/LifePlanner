@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Plus, Flame, MoreVertical, Pencil, Trash2, ChevronLeft, ChevronRight, X } from "lucide-react";
-import { format, subDays, addDays, isAfter, startOfDay } from "date-fns";
+import { format, subDays, addDays, isAfter, startOfDay, startOfWeek } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { habitsApi, type Habit, type HabitEntry } from "@/lib/api";
@@ -16,20 +17,36 @@ export function HabitTracker() {
   const [entries, setEntries] = useState<HabitEntry[]>([]);
   const [streaks, setStreaks] = useState<Record<string, number>>({});
   const [newName, setNewName] = useState("");
-  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ habit: Habit; top: number; right: number } | null>(null);
   const [editing, setEditing] = useState<Habit | null>(null);
   const [deleting, setDeleting] = useState<Habit | null>(null);
 
-  // `anchor` is the last (rightmost) day of the visible 7-day window. The user can
-  // page backwards without limit; forward is capped at today.
+  // `anchor` is the Monday of the visible week (Mon–Sun, same as the Week page).
+  // The user can page backwards without limit; forward stops at the current week.
   const todayDate = startOfDay(new Date());
-  const [anchor, setAnchor] = useState(() => startOfDay(new Date()));
+  const thisWeek = startOfWeek(todayDate, { weekStartsOn: 1 });
+  const [anchor, setAnchor] = useState(() => thisWeek);
 
   const today = toDateString(new Date());
-  const days = Array.from({ length: 7 }, (_, i) => toDateString(subDays(anchor, 6 - i)));
+  const days = Array.from({ length: 7 }, (_, i) => toDateString(addDays(anchor, i)));
   const from = days[0];
   const to = days[6];
-  const atToday = !isAfter(todayDate, anchor); // anchor >= today → can't go forward
+  const atToday = !isAfter(thisWeek, anchor); // already on the current week
+
+  // Close the row menu on Escape, scroll or resize (it is positioned to the viewport).
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("resize", close);
+    document.getElementById("main")?.addEventListener("scroll", close);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", close);
+      document.getElementById("main")?.removeEventListener("scroll", close);
+    };
+  }, [menu]);
 
   useEffect(() => {
     habitsApi.getHabits().then(setHabits).catch(console.error);
@@ -53,7 +70,7 @@ export function HabitTracker() {
   const goNext = () =>
     setAnchor((a) => {
       const next = addDays(a, 7);
-      return isAfter(next, todayDate) ? todayDate : next;
+      return isAfter(next, thisWeek) ? thisWeek : next;
     });
 
   const isCompleted = (habitId: string, date: string) =>
@@ -87,9 +104,9 @@ export function HabitTracker() {
     setNewName("");
   };
 
-  const rangeLabel = `${format(new Date(from + "T00:00:00"), "MMM d", { locale })} – ${format(
+  const rangeLabel = `${format(new Date(from + "T00:00:00"), "d MMM", { locale })} – ${format(
     new Date(to + "T00:00:00"),
-    "MMM d",
+    "d MMM",
     { locale },
   )}`;
 
@@ -126,14 +143,14 @@ export function HabitTracker() {
                 <tr>
                   <th className="pb-2 text-left font-medium text-muted-foreground">{t("habits.habitCol")}</th>
                   {days.map((d) => (
-                    <th key={d} className="pb-2 text-center text-xs font-medium text-muted-foreground">
+                    <th key={d} className={`w-10 pb-2 text-center text-xs font-medium ${d === today ? "text-primary" : "text-muted-foreground"}`}>
                       {format(new Date(d + "T00:00:00"), "EEE", { locale })}
                       <br />
                       <span className="text-xs">{format(new Date(d + "T00:00:00"), "d", { locale })}</span>
                     </th>
                   ))}
-                  <th className="pb-2 text-center text-xs font-medium text-muted-foreground">
-                    <Flame className="mx-auto h-4 w-4 text-warning" />
+                  <th className="w-10 pb-2 text-center text-xs font-medium text-muted-foreground" title={t("habits.streak")}>
+                    <Flame className="mx-auto h-4 w-4 text-warning" aria-label={t("habits.streak")} />
                   </th>
                   <th className="w-8 pb-2" />
                 </tr>
@@ -163,15 +180,21 @@ export function HabitTracker() {
                     </td>
                     {days.map((d) => {
                       const done = isCompleted(habit.id, d);
+                      const future = d > today;
                       return (
-                        <td key={d} className="py-2 text-center">
+                        <td key={d} className="w-10 py-2 text-center">
                           <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={done}
+                            disabled={future}
+                            aria-label={`${habit.name}, ${format(new Date(d + "T00:00:00"), "EEEE d MMMM", { locale })}`}
                             onClick={() => toggle(habit, d)}
-                            className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+                            className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                               done
                                 ? "text-white"
                                 : "bg-muted hover:bg-muted-foreground/20"
-                            }`}
+                            } ${d === today ? "ring-2 ring-primary/40 ring-offset-1 ring-offset-card" : ""}`}
                             style={done ? { backgroundColor: habit.color } : {}}
                           >
                             {done && <span className="text-xs">✓</span>}
@@ -185,40 +208,20 @@ export function HabitTracker() {
                       </span>
                     </td>
                     <td className="py-2 text-center">
-                      <div className="relative inline-block">
-                        <button aria-label={t("common.more")}
-                          onClick={() => setMenuFor((m) => (m === habit.id ? null : habit.id))}
-                          className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                          title={t("habits.options")}
-                        >
-                          <MoreVertical className="h-4 w-4" />
-                        </button>
-                        {menuFor === habit.id && (
-                          <>
-                            <div className="fixed inset-0 z-40" onClick={() => setMenuFor(null)} />
-                            <div className="absolute right-0 z-50 mt-1 w-36 overflow-hidden rounded-md border bg-card shadow-md">
-                              <button
-                                onClick={() => {
-                                  setEditing(habit);
-                                  setMenuFor(null);
-                                }}
-                                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-accent"
-                              >
-                                <Pencil className="h-3.5 w-3.5" /> {t("habits.edit")}
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setDeleting(habit);
-                                  setMenuFor(null);
-                                }}
-                                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-danger hover:bg-accent"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" /> {t("habits.delete")}
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
+                      <button
+                        type="button"
+                        aria-label={t("habits.options")}
+                        aria-haspopup="menu"
+                        aria-expanded={menu?.habit.id === habit.id}
+                        onClick={(e) => {
+                          const r = e.currentTarget.getBoundingClientRect();
+                          setMenu((m) => (m?.habit.id === habit.id ? null : { habit, top: r.bottom + 4, right: window.innerWidth - r.right }));
+                        }}
+                        className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        title={t("habits.options")}
+                      >
+                        <MoreVertical className="h-4 w-4" aria-hidden />
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -241,6 +244,34 @@ export function HabitTracker() {
           </div>
         </CardContent>
       </Card>
+
+      {menu && createPortal(
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
+          <div
+            role="menu"
+            style={{ top: Math.min(menu.top, window.innerHeight - 100), right: Math.max(8, menu.right) }}
+            className="fixed z-50 w-40 overflow-hidden rounded-md border bg-card shadow-md"
+          >
+            <button
+              role="menuitem"
+              autoFocus
+              onClick={() => { setEditing(menu.habit); setMenu(null); }}
+              className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden /> {t("habits.edit")}
+            </button>
+            <button
+              role="menuitem"
+              onClick={() => { setDeleting(menu.habit); setMenu(null); }}
+              className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-danger hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden /> {t("habits.delete")}
+            </button>
+          </div>
+        </>,
+        document.body,
+      )}
 
       {editing && (
         <HabitEditModal

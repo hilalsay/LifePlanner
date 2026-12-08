@@ -6,9 +6,10 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
-from app.routers import planning, habits, tracking, ai, auth, admin
+from app.routers import planning, habits, tracking, ai, auth, admin, account
 from app.services.activity_service import track
-from app.security import assert_production_config, check_body_size, check_origin, check_rate_limit
+from app.services import security_log
+from app.security import allowed_origins, assert_production_config, check_body_size, check_origin, check_rate_limit
 from app.services.auth_service import decode_access_token
 
 assert_production_config()
@@ -24,10 +25,22 @@ UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
 
 @app.middleware("http")
 async def guard_and_track(request: Request, call_next):
-    blocked = check_origin(request) or check_body_size(request) or check_rate_limit(request)
-    if blocked:
-        return blocked
+    path = request.url.path
+    probe = security_log.is_probe(path, request.url.query)
+    for check, kind in ((check_origin, "origin_blocked"), (check_body_size, "body_too_large"), (check_rate_limit, "rate_limited")):
+        blocked = check(request)
+        if blocked:
+            security_log.record(request, "probe" if probe else kind, status=blocked.status_code,
+                                detail=None if not probe else f"also {kind}")
+            return blocked
     response = await call_next(request)
+    status = response.status_code
+    if probe:
+        security_log.record(request, "probe", status=status)
+    elif path.startswith("/api/v1/admin") and status in (401, 403):
+        security_log.record(request, "admin_denied", status=status)
+    elif path.startswith("/api/") and status in (404, 405) and request.scope.get("route") is None:
+        security_log.record(request, "unknown_route", status=status)
     # Defence in depth for API responses (the HTML gets its headers from nginx).
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -43,13 +56,9 @@ async def guard_and_track(request: Request, call_next):
 
 app.add_middleware(SessionMiddleware, secret_key=settings.session_secret_key, https_only=settings.cookie_secure)
 
-_cors_origins = ["http://localhost:5173", "http://localhost:3000"]
-if settings.frontend_url and settings.frontend_url not in _cors_origins:
-    _cors_origins.append(settings.frontend_url)
-
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_cors_origins,
+    allow_origins=sorted(allowed_origins()),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -61,6 +70,7 @@ app.include_router(habits.router, prefix="/api/v1")
 app.include_router(tracking.router, prefix="/api/v1")
 app.include_router(ai.router, prefix="/api/v1")
 app.include_router(admin.router, prefix="/api/v1")
+app.include_router(account.router, prefix="/api/v1")
 
 app.mount("/api/v1/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 

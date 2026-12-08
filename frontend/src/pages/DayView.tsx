@@ -78,11 +78,29 @@ function deadlineInfo(
   if (daysDiff === 0) return { text: t("deadline.dueToday") + timeSuffix, status: "urgent" };
   if (daysDiff === 1) return { text: t("deadline.dueTomorrow") + timeSuffix, status: "upcoming" };
   if (daysDiff <= 6) return { text: t("deadline.dueOn", { date: format(parseISO(deadline_date), "EEE", { locale }) }) + timeSuffix, status: "upcoming" };
-  return { text: t("deadline.dueOn", { date: format(parseISO(deadline_date), "MMM d", { locale }) }) + timeSuffix, status: "upcoming" };
+  return { text: t("deadline.dueOn", { date: format(parseISO(deadline_date), "d MMM", { locale }) }) + timeSuffix, status: "upcoming" };
+}
+
+function deadlineDate(task: DailyTask): Date | null {
+  if (!task.deadline_date) return null;
+  const d = parseISO(task.deadline_date);
+  if (task.deadline_time) {
+    const [h, m] = hhmm(task.deadline_time).split(":").map(Number);
+    d.setHours(h, m, 0, 0);
+  } else {
+    d.setHours(23, 59, 59, 0);
+  }
+  return d;
+}
+
+/** Added after its deadline had already passed (e.g. logging the day in the evening). */
+function loggedLate(task: DailyTask): boolean {
+  const dl = deadlineDate(task);
+  return !!dl && !!task.created_at && new Date(task.created_at) >= dl;
 }
 
 function isOverdue(task: DailyTask, now = new Date()): boolean {
-  if (task.is_completed || !task.deadline_date) return false;
+  if (task.is_completed || !task.deadline_date || loggedLate(task)) return false;
   const todayStr = toDateString(now);
   if (task.deadline_date < todayStr) return true;
   if (task.deadline_date === todayStr && task.deadline_time) {
@@ -204,7 +222,19 @@ function DeadlinePicker({ date, time, onDate, onTime, onClear }: DeadlinePickerP
 function DeadlineBadge({ task, onClick }: { task: DailyTask; onClick?: () => void }) {
   const { t, lang } = useI18n();
   if (task.is_completed || !task.deadline_date) return null;
-  const info = deadlineInfo(task.deadline_date, task.deadline_time, t, dateLocale(lang));
+  const locale = dateLocale(lang);
+  if (loggedLate(task)) {
+    // Logged after the fact: show the time neutrally instead of a red "overdue".
+    const dl = deadlineDate(task)!;
+    return (
+      <button type="button" onClick={onClick} title={t("day.editDeadline")} aria-label={t("day.editDeadline")}
+        className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-muted-foreground hover:underline">
+        <Clock className="h-3 w-3" aria-hidden />
+        {task.deadline_time ? format(dl, "p", { locale }) : format(dl, "d MMM", { locale })}
+      </button>
+    );
+  }
+  const info = deadlineInfo(task.deadline_date, task.deadline_time, t, locale);
   if (!info) return null;
   return (
     <button
@@ -221,9 +251,12 @@ function DeadlineBadge({ task, onClick }: { task: DailyTask; onClick?: () => voi
 
 // ── Undo toast ────────────────────────────────────────────────────────────────
 
-function UndoToast({ message, actionLabel, onAction, onDismiss }: {
-  message: string; actionLabel?: string; onAction?: () => void; onDismiss: () => void;
+type ToastAction = { label: string; onClick: () => void };
+
+function UndoToast({ message, actionLabel, onAction, actions, onDismiss }: {
+  message: string; actionLabel?: string; onAction?: () => void; actions?: ToastAction[]; onDismiss: () => void;
 }) {
+  const all: ToastAction[] = [...(actions ?? []), ...(onAction && actionLabel ? [{ label: actionLabel, onClick: onAction }] : [])];
   useEffect(() => {
     const id = window.setTimeout(onDismiss, 6000);
     return () => window.clearTimeout(id);
@@ -231,14 +264,14 @@ function UndoToast({ message, actionLabel, onAction, onDismiss }: {
   return (
     <div
       role="status"
-      className="fixed inset-x-4 bottom-20 z-[70] mx-auto flex max-w-sm animate-fade-in items-center gap-3 rounded-xl bg-foreground px-4 py-3 text-sm text-background shadow-lg md:bottom-6"
+      className="fixed inset-x-4 bottom-20 z-[70] mx-auto flex max-w-sm animate-fade-in items-center gap-2 rounded-xl bg-foreground px-4 py-3 text-sm text-background shadow-lg md:inset-x-auto md:bottom-6 md:right-6 md:mx-0"
     >
       <span className="flex-1">{message}</span>
-      {onAction && (
-        <button onClick={onAction} className="rounded-md px-2 py-1 font-semibold text-primary-soft underline-offset-4 hover:underline">
-          {actionLabel}
+      {all.map((a) => (
+        <button key={a.label} onClick={() => { a.onClick(); onDismiss(); }} className="shrink-0 rounded-md px-2 py-1 font-semibold text-primary-soft underline-offset-4 hover:underline">
+          {a.label}
         </button>
-      )}
+      ))}
     </div>
   );
 }
@@ -253,7 +286,7 @@ export function DayView() {
     const q = searchParams.get("date");
     return q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? parseISO(q) : new Date();
   });
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; task: DailyTask } | null>(null);
   const [tasks, setTasks] = useState<DailyTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -264,7 +297,8 @@ export function DayView() {
 
   // new task form
   const [newTitle, setNewTitle]           = useState("");
-  const [adding, setAdding]               = useState(false);
+  const [pendingAdds, setPendingAdds]     = useState(0);
+  const adding = pendingAdds > 0;
   const [showDlPicker, setShowDlPicker]   = useState(false);
   const [newDlDate, setNewDlDate]         = useState("");
   const [newDlTime, setNewDlTime]         = useState("");
@@ -273,6 +307,7 @@ export function DayView() {
   // inline title edit
   const [editingId, setEditingId]         = useState<string | null>(null);
   const [editingValue, setEditingValue]   = useState("");
+  const [editingNote, setEditingNote]     = useState("");
   const editInputRef = useRef<HTMLInputElement>(null);
 
   // per-task deadline picker (clicking the badge)
@@ -345,14 +380,22 @@ export function DayView() {
   // ── Task mutations ─────────────────────────────────────────────────────────
 
   const addTask = () => guard(async () => {
-    if (!newTitle.trim() || adding) return;
-    setAdding(true);
+    const raw = newTitle;
+    if (!raw.trim()) return;
+    // Typed shortcuts ("tomorrow 10am !high") fill in what the pickers didn't.
+    const p = parseQuickAdd(raw);
+    const taskDate = p.date ?? dateStr;
+    const dlTime = newDlTime || p.time;
+    const dlDate = newDlDate || (dlTime ? taskDate : "");
+    // Clear the field right away so the next task can be typed while this one
+    // saves; nothing typed in the meantime gets wiped when the request returns.
+    setNewTitle("");
+    setNewDlDate("");
+    setNewDlTime("");
+    setShowDlPicker(false);
+    addInputRef.current?.focus();
+    setPendingAdds((n) => n + 1);
     try {
-      // Typed shortcuts ("tomorrow 10am !high") fill in what the pickers didn't.
-      const p = parseQuickAdd(newTitle);
-      const taskDate = p.date ?? dateStr;
-      const dlTime = newDlTime || p.time;
-      const dlDate = newDlDate || (dlTime ? taskDate : "");
       const task = await planningApi.createDailyTask({
         title: p.title,
         task_date: taskDate,
@@ -363,16 +406,19 @@ export function DayView() {
       if (task.task_date === dateStr) {
         setTasks((prev) => { const next = [...prev, task]; persistOrder(next, dateStr); return next; });
       } else {
-        setNotice(t("today.addedTo", { date: format(parseISO(task.task_date), "EEEE d MMM", { locale }) }));
+        setNotice({ text: t("today.addedTo", { date: format(parseISO(task.task_date), "d MMMM EEEE", { locale }) }), task });
       }
-      setNewTitle("");
-      setNewDlDate("");
-      setNewDlTime("");
-      setShowDlPicker(false);
-      addInputRef.current?.focus();
+    } catch (e) {
+      // Put the text back so nothing is lost (unless the user already typed something new).
+      setNewTitle((cur) => cur || raw);
+      throw e;
     } finally {
-      setAdding(false);
+      setPendingAdds((n) => n - 1);
     }
+  });
+
+  const undoAddElsewhere = (task: DailyTask) => guard(async () => {
+    await planningApi.deleteDailyTask(task.id);
   });
 
   // Optimistic: flip immediately, roll back if the server refuses.
@@ -414,9 +460,15 @@ export function DayView() {
 
   useEffect(() => { if (editingId) editInputRef.current?.focus(); }, [editingId]);
 
+  const startEdit = (task: DailyTask) => {
+    setEditingId(task.id);
+    setEditingValue(task.title);
+    setEditingNote(task.description ?? "");
+  };
+
   const saveEdit = (id: string) => guard(async () => {
     if (!editingValue.trim()) { setEditingId(null); return; }
-    const updated = await planningApi.updateDailyTask(id, { title: editingValue.trim() });
+    const updated = await planningApi.updateDailyTask(id, { title: editingValue.trim(), description: editingNote.trim() });
     setTasks((ts) => ts.map((x) => (x.id === id ? updated : x)));
     setEditingId(null);
   });
@@ -539,19 +591,33 @@ export function DayView() {
           </button>
 
           {isEditing ? (
-            <div className="flex flex-1 items-center gap-1">
-              <input
-                ref={editInputRef}
-                type="text"
-                aria-label={t("day.editTask")}
-                value={editingValue}
-                onChange={(e) => setEditingValue(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") saveEdit(task.id);
-                  if (e.key === "Escape") setEditingId(null);
-                }}
-                className={cn(inputClass, "h-9")}
-              />
+            <div className="flex flex-1 flex-wrap items-start gap-1">
+              <div className="min-w-0 flex-1 space-y-1">
+                <input
+                  ref={editInputRef}
+                  type="text"
+                  aria-label={t("day.editTask")}
+                  value={editingValue}
+                  onChange={(e) => setEditingValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") saveEdit(task.id);
+                    if (e.key === "Escape") setEditingId(null);
+                  }}
+                  className={cn(inputClass, "h-9")}
+                />
+                <textarea
+                  aria-label={t("day.note")}
+                  placeholder={t("day.notePlaceholder")}
+                  value={editingNote}
+                  rows={2}
+                  onChange={(e) => setEditingNote(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) saveEdit(task.id);
+                    if (e.key === "Escape") setEditingId(null);
+                  }}
+                  className={cn(inputClass, "min-h-[56px] resize-y py-2 text-sm")}
+                />
+              </div>
               <Button size="icon-sm" variant="subtle" onClick={() => { setEditingId(null); openDeadlinePicker(task); }} aria-label={t("day.setDeadline")} title={t("day.setDeadline")}>
                 <Clock className="h-4 w-4" aria-hidden />
               </Button>
@@ -566,7 +632,7 @@ export function DayView() {
             <>
               <div className="min-w-0 flex-1 py-1">
                 <p
-                  onClick={() => { if (!task.is_completed) { setEditingId(task.id); setEditingValue(task.title); } }}
+                  onClick={() => { if (!task.is_completed) startEdit(task); }}
                   title={task.is_completed ? undefined : t("day.editTask")}
                   className={cn(
                     "break-words text-[15px] leading-snug",
@@ -576,6 +642,9 @@ export function DayView() {
                 >
                   {task.title}
                 </p>
+                {task.description && (
+                  <p className="whitespace-pre-line break-words text-xs text-muted-foreground">{task.description}</p>
+                )}
                 {!isPicking && task.deadline_date && !task.is_completed && (
                   <DeadlineBadge task={task} onClick={() => openDeadlinePicker(task)} />
                 )}
@@ -588,7 +657,7 @@ export function DayView() {
                   title={t("day.changePriority")}
                   aria-label={t("day.priority", { p: t(`day.priority.${task.priority}`) })}
                   className={cn(
-                    "h-7 shrink-0 rounded-full px-2.5 text-xs font-semibold transition-opacity hover:opacity-80",
+                    "h-7 w-[4.75rem] shrink-0 rounded-full px-2 text-center text-xs font-semibold transition-opacity hover:opacity-80",
                     PRIORITY_STYLE[task.priority],
                   )}
                 >
@@ -605,8 +674,7 @@ export function DayView() {
                 <Button
                   size="icon-sm"
                   variant="subtle"
-                  className="pointer-only"
-                  onClick={() => { setEditingId(task.id); setEditingValue(task.title); }}
+                  onClick={() => startEdit(task)}
                   aria-label={t("day.editTask")}
                   title={t("day.editTask")}
                 >
@@ -846,7 +914,16 @@ export function DayView() {
         <MotivationalBanner />
       </aside>
 
-      {notice && <UndoToast message={notice} onDismiss={dismissNotice} />}
+      {notice && (
+        <UndoToast
+          message={notice.text}
+          actions={[
+            { label: t("today.goToDay"), onClick: () => setDate(parseISO(notice.task.task_date)) },
+            { label: t("common.undo"), onClick: () => undoAddElsewhere(notice.task) },
+          ]}
+          onDismiss={dismissNotice}
+        />
+      )}
 
       {lastDeleted && (
         <UndoToast

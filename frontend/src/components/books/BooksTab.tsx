@@ -77,20 +77,22 @@ export function BooksTab() {
     }, 500);
   };
 
+  // Picking a search result adds it straight away.
   const selectResult = (r: GoogleBookResult) => {
-    setSelectedResult(r);
-    setQuery(r.title);
     setShowDropdown(false);
-    setResults([]);
+    addBook(r);
   };
 
-  const addBook = async () => {
-    const title = selectedResult?.title ?? query.trim();
+  const addBook = async (picked?: GoogleBookResult) => {
+    const chosen = picked ?? selectedResult;
+    const title = chosen?.title ?? query.trim();
     if (!title) return;
+    clearTimeout(debounceRef.current);
+    setSearching(false);
     const book = await trackingApi.createBook({
       title,
-      author: selectedResult?.author,
-      cover_url: selectedResult?.cover_url,
+      author: chosen?.author,
+      cover_url: chosen?.cover_url,
     });
     setBooks((bs) => [book, ...bs]);
     setQuery("");
@@ -164,7 +166,7 @@ export function BooksTab() {
                   </div>
                 )}
               </div>
-              <Button size="sm" onClick={() => { setShowDropdown(false); addBook(); }}>
+              <Button size="sm" onClick={() => { setShowDropdown(false); addBook(); }} disabled={!query.trim()}>
                 {t("common.add")}
               </Button>
             </div>

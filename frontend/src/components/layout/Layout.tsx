@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { Outlet, useLocation, useSearchParams } from "react-router-dom";
+import { toDateString } from "@/lib/utils";
 import { Sidebar } from "./Sidebar";
 import { MobileDrawer } from "./MobileDrawer";
 import { BottomNav } from "./BottomNav";
@@ -13,8 +14,12 @@ const TITLE_PATHS = new Set([
 
 export function Layout() {
   const { pathname } = useLocation();
+  const [searchParams] = useSearchParams();
   const { t } = useI18n();
+  // /today?date=… shows another day: call it "Day", not "Today".
+  const otherDay = pathname === "/today" && !!searchParams.get("date") && searchParams.get("date") !== toDateString(new Date());
   const title = pathname === "/admin" ? "Admin"
+    : otherDay ? t("title.day")
     : TITLE_PATHS.has(pathname) ? t(`title.${pathname}`) : t("title.default");
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);

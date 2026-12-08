@@ -27,7 +27,7 @@ function weekDeadlineText(
   if (diff < 0) return { text: t("deadline.overdueByDays", { n: Math.abs(diff) }), overdue: true, urgent: false };
   if (diff === 0) return { text: t("deadline.dueToday"), overdue: false, urgent: true };
   if (diff === 1) return { text: t("deadline.dueTomorrow"), overdue: false, urgent: true };
-  return { text: t("deadline.dueOn", { date: format(parseISO(deadline_date), "EEE, MMM d", { locale }) }), overdue: false, urgent: false };
+  return { text: t("deadline.dueOn", { date: format(parseISO(deadline_date), "EEE d MMM", { locale }) }), overdue: false, urgent: false };
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -37,22 +37,41 @@ function WeeklyReviewCard({ year, week, isCurrentWeek }: { year: number; week: n
   const locale = dateLocale(lang);
   const [reviews, setReviews] = useState<WeeklyAIReview[]>([]);
   const [generating, setGenerating] = useState(false);
+  const [streamText, setStreamText] = useState("");
+  const [elapsed, setElapsed] = useState(0);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     aiApi.getWeeklyReviews().then(setReviews).catch(console.error);
   }, []);
 
+  // Seconds counter while generating, so a slow model doesn't look frozen.
+  useEffect(() => {
+    if (!generating) return;
+    setElapsed(0);
+    const id = window.setInterval(() => setElapsed((s) => s + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [generating]);
+
   const review = reviews.find((r) => r.year === year && r.week_number === week) ?? null;
 
   const generate = async () => {
     setGenerating(true);
+    setStreamText("");
+    setError(false);
     try {
-      const created = await aiApi.generateWeeklyReview(lang);
-      setReviews((rs) => [created, ...rs.filter((r) => !(r.year === created.year && r.week_number === created.week_number))]);
+      await aiApi.streamWeeklyReview(lang, setStreamText);
+      // The server saves a cleaned-up copy once the stream ends.
+      setReviews(await aiApi.getWeeklyReviews());
+    } catch {
+      setError(true);
     } finally {
       setGenerating(false);
+      setStreamText("");
     }
   };
+
+  const shown = generating ? streamText : review?.content ?? "";
 
   return (
     <Card>
@@ -76,18 +95,27 @@ function WeeklyReviewCard({ year, week, isCurrentWeek }: { year: number; week: n
         </div>
       </CardHeader>
       <CardContent>
-        {review ? (
+        {generating && (
+          <p role="status" className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            {streamText ? t("week.reviewWriting", { s: elapsed }) : t("week.reviewThinking", { s: elapsed })}
+          </p>
+        )}
+        {error && <p role="alert" className="mb-3 text-sm text-danger">{t("week.reviewError")}</p>}
+        {shown ? (
           <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">
-              {t("week.generatedAt", { date: format(parseISO(review.created_at), "MMM d, yyyy · HH:mm", { locale }) })}
-            </p>
-            <div className="space-y-3 text-sm leading-relaxed">
-              {review.content.split(/\n\n+/).map((para, i) => (
-                <p key={i}>{para.trim()}</p>
+            {review && !generating && (
+              <p className="text-xs text-muted-foreground">
+                {t("week.generatedAt", { date: format(parseISO(review.created_at), "d MMM yyyy · HH:mm", { locale }) })}
+              </p>
+            )}
+            <div className="space-y-3 text-sm leading-relaxed" aria-live={generating ? "off" : "polite"}>
+              {shown.split(/\n\n+/).map((para, i) => (
+                <p key={i} className="whitespace-pre-line">{para.trim()}</p>
               ))}
             </div>
           </div>
-        ) : (
+        ) : generating ? null : (
           <p className="text-sm text-muted-foreground">
             {isCurrentWeek ? t("week.noReviewYet") : t("week.reviewOnlyCurrentWeek")}
           </p>
@@ -122,11 +150,12 @@ export function WeekView() {
   const [addedToToday, setAddedToToday] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    Promise.all(days.map((d) => planningApi.getDailyTasks(toDateString(d)).catch(() => [] as DailyTask[])))
-      .then((lists) => {
+    planningApi.getDailyTasksRange(toDateString(days[0]), toDateString(days[6]))
+      .catch(() => [] as DailyTask[])
+      .then((all) => {
         if (cancelled) return;
         const map: Record<string, DailyTask[]> = {};
-        days.forEach((d, i) => { map[toDateString(d)] = lists[i]; });
+        all.forEach((task) => { (map[task.task_date] ??= []).push(task); });
         setDayTasks(map);
       });
     return () => { cancelled = true; };
@@ -233,7 +262,7 @@ export function WeekView() {
         <div className="text-center">
           <p className="font-medium">{t("week.weekNumber", { n: week })}</p>
           <p className="text-xs text-muted-foreground">
-            {format(weekStart, "MMM d", { locale })} – {format(addDays(weekStart, 6), "MMM d, yyyy", { locale })}
+            {format(weekStart, "d MMM", { locale })} – {format(addDays(weekStart, 6), "d MMM yyyy", { locale })}
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => setWeekStart((w) => addWeeks(w, 1))}>{t("common.next")}</Button>
@@ -252,7 +281,7 @@ export function WeekView() {
               to={isToday ? "/today" : `/today?date=${ds}`}
               aria-label={`${format(day, "EEEE d MMMM", { locale })}: ${t("common.doneCount", { done, total: list.length })}`}
               className={cn(
-                "flex flex-col items-center rounded-lg border px-1 py-2 text-xs transition-colors hover:border-primary/50 hover:bg-accent",
+                "flex min-w-0 flex-col items-center rounded-lg border px-1 py-2 text-xs transition-colors hover:border-primary/50 hover:bg-accent",
                 isToday ? "border-primary bg-primary-soft font-semibold text-primary" : "bg-card text-muted-foreground",
               )}
             >
@@ -265,6 +294,23 @@ export function WeekView() {
                   </span>
                 )}
               </span>
+              {list.length > 0 && (
+                <ul className="mt-1.5 hidden w-full space-y-0.5 text-left sm:block" aria-hidden>
+                  {[...list].sort((a, b) => Number(a.is_completed) - Number(b.is_completed)).slice(0, 3).map((task) => (
+                    <li
+                      key={task.id}
+                      title={task.title}
+                      className={cn(
+                        "truncate rounded bg-sunken px-1 text-[11px] font-normal leading-4",
+                        task.is_completed ? "text-muted-foreground line-through" : "text-foreground",
+                      )}
+                    >
+                      {task.title}
+                    </li>
+                  ))}
+                  {list.length > 3 && <li className="px-1 text-[11px] font-normal text-muted-foreground">+{list.length - 3}</li>}
+                </ul>
+              )}
             </Link>
           );
         })}

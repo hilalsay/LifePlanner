@@ -59,7 +59,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         {user && (
           <div className="flex items-center gap-3 rounded-lg px-3 py-2">
             {user.avatar_url ? (
-              <img src={user.avatar_url} alt="" className="h-8 w-8 rounded-full object-cover" />
+              <img src={user.avatar_url} alt="" referrerPolicy="no-referrer" className="h-8 w-8 rounded-full object-cover" />
             ) : (
               <div aria-hidden className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-sm font-semibold text-primary">
                 {(user.display_name || user.email)[0].toUpperCase()}

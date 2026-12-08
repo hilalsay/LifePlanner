@@ -104,6 +104,8 @@ export const planningApi = {
 
   getDailyTasks: (date?: string) =>
     request<DailyTask[]>(`/planning/daily-tasks${date ? `?task_date=${date}` : ""}`),
+  getDailyTasksRange: (from: string, to: string) =>
+    request<DailyTask[]>(`/planning/daily-tasks?date_from=${from}&date_to=${to}`),
   /** Open tasks left on days before `date` (for "move to today"). */
   getUnfinishedBefore: (date: string) =>
     request<DailyTask[]>(`/planning/daily-tasks?unfinished_before=${date}`),
@@ -178,6 +180,12 @@ export const trackingApi = {
 
 // ── AI ────────────────────────────────────────────────────────────────────────
 
+export const accountApi = {
+  exportUrl: `${BASE}/account/export`,
+  deleteAccount: (confirmEmail: string) =>
+    request<{ message: string }>("/account/delete", { method: "POST", body: JSON.stringify({ confirm_email: confirmEmail }) }),
+};
+
 export const aiApi = {
   getMotivational: (useAI = true, language = "en") =>
     request<{ message: string; source: string }>(`/ai/motivational?ai=${useAI}&lang=${language}`),
@@ -185,6 +193,39 @@ export const aiApi = {
     request<WeeklyAIReview>("/ai/weekly-review", { method: "POST", body: JSON.stringify({ language }) }),
   getWeeklyReviews: () =>
     request<WeeklyAIReview[]>("/ai/weekly-reviews"),
+  /** Stream the weekly review as plain text; onText gets the text so far. */
+  streamWeeklyReview: async (language: string, onText: (text: string) => void): Promise<string> => {
+    const open = () => fetch(`${BASE}/ai/weekly-review/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ language }),
+    });
+    let res = await open();
+    if (res.status === 401) {
+      const refreshed = await fetch(`${BASE}/auth/refresh`, { method: "POST", credentials: "include" });
+      if (!refreshed.ok) { notifySessionExpired(); throw new Error("Session expired"); }
+      res = await open();
+    }
+    if (!res.ok || !res.body) {
+      const text = await res.text().catch(() => "");
+      let message = text;
+      try { const d = JSON.parse(text); if (typeof d.detail === "string") message = d.detail; } catch { /* raw */ }
+      throw new Error(message || `HTTP ${res.status}`);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+      onText(text);
+    }
+    text += decoder.decode();
+    onText(text);
+    return text;
+  },
   chat: (content: string, conversationId?: string, attachments?: DragItem[], language?: string) =>
     request<ChatResponse>("/ai/chat", {
       method: "POST",
@@ -408,6 +449,7 @@ export interface AdminUserRow {
   provider: string;
   is_admin: boolean;
   is_active: boolean;
+  email_verified: boolean;
   created_at: string;
   last_seen_at: string | null;
   last_active_at: string | null;
@@ -420,14 +462,61 @@ export interface AdminUserRow {
 }
 
 export interface AdminUserDetail {
-  user: Pick<AdminUserRow, "id" | "email" | "display_name" | "provider" | "is_admin" | "created_at" | "last_seen_at" | "last_active_at">;
+  user: Pick<AdminUserRow, "id" | "email" | "display_name" | "provider" | "is_admin" | "is_active" | "email_verified" | "created_at" | "last_seen_at" | "last_active_at">;
   content: { key: string; count: number; recent: number; last_at: string | null }[];
   features: { feature: string; active_days: number; views: number; actions: number; last_day: string }[];
   series: { day: string; views: number; actions: number }[];
 }
 
+export type Severity = "info" | "warn" | "high";
+
+export interface SecurityEvent {
+  id: number;
+  created_at: string;
+  kind: string;
+  severity: Severity;
+  ip: string;
+  user_id: string | null;
+  email: string | null;
+  method: string;
+  path: string;
+  status: number | null;
+  user_agent: string | null;
+  detail: string | null;
+}
+
+export interface SecurityOverview {
+  hours: number;
+  bucket: "hour" | "day";
+  kinds: Record<string, Severity>;
+  totals: Record<string, number>;
+  by_severity: Record<Severity, number>;
+  unique_ips: number;
+  series: { t: string; warn: number; high: number }[];
+  top_ips: {
+    ip: string; events: number; high: number; kinds: string[]; emails: string[];
+    user_agent: string | null; first_seen: string; last_seen: string;
+  }[];
+  signup_bursts: { ip: string; signups: number; emails: string[]; first: string; last: string }[];
+  events: SecurityEvent[];
+}
+
+export interface SecurityFilters { hours: number; kind?: string; ip?: string; severity?: Severity }
+
 export const adminApi = {
   overview: (days: number) => request<AdminOverview>(`/admin/overview?days=${days}`),
   users: (days: number) => request<AdminUserRow[]>(`/admin/users?days=${days}`),
   user: (id: string, days: number) => request<AdminUserDetail>(`/admin/users/${id}?days=${days}`),
+  setActive: (id: string, isActive: boolean) =>
+    request<{ id: string; is_active: boolean }>(`/admin/users/${id}/active`, {
+      method: "POST",
+      body: JSON.stringify({ is_active: isActive }),
+    }),
+  security: (f: SecurityFilters) => {
+    const q = new URLSearchParams({ hours: String(f.hours) });
+    if (f.kind) q.set("kind", f.kind);
+    if (f.ip) q.set("ip", f.ip);
+    if (f.severity) q.set("severity", f.severity);
+    return request<SecurityOverview>(`/admin/security?${q}`);
+  },
 };

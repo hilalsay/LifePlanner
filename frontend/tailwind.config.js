@@ -56,7 +56,7 @@ export default {
         shimmer: { "0%, 100%": { opacity: "1" }, "50%": { opacity: "0.55" } },
       },
       animation: {
-        "fade-in": "fade-in 180ms ease-out both",
+        "fade-in": "fade-in 180ms ease-out backwards",
         shimmer: "shimmer 1.6s ease-in-out infinite",
       },
       borderRadius: {

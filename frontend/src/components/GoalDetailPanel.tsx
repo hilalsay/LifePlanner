@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useState, useEffect } from "react";
 import { X, Plus, Trash2, Calendar, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -99,7 +100,7 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
   const currentArea = areas.find((a) => a.id === areaId);
   const progressRounded = Math.round(progress);
 
-  return (
+  return createPortal(
     <>
       {/* backdrop */}
       <div
@@ -108,7 +109,8 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
       />
 
       {/* panel */}
-      <div className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col bg-background shadow-2xl border-l">
+      <div role="dialog" aria-modal="true" aria-label={goal.title}
+        className="fixed inset-y-0 right-0 z-50 flex h-[100dvh] w-full flex-col border-l bg-background shadow-2xl md:max-w-md">
         {/* header */}
         <div className="flex items-center justify-between border-b px-5 py-4">
           <div className="flex items-center gap-2">
@@ -320,6 +322,7 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
           </div>
         </div>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }

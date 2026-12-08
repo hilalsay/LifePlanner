@@ -1,11 +1,13 @@
 import uuid
 from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import func
+from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.database import get_db
+from app.database import get_db, SessionLocal
 from app.dependencies import get_current_user_id
 from app.models.planning import DailyTask, WeeklyPriority, MonthlyFocus, PlanningNote
 from app.models.habits import Habit, HabitEntry
@@ -22,6 +24,8 @@ from app.schemas.chat import (
 from app.services.ai_service import (
     generate_motivational_message,
     generate_weekly_review,
+    stream_weekly_review,
+    clean_review_text,
     parse_natural_language_task,
     chat_with_assistant,
 )
@@ -31,19 +35,27 @@ router = APIRouter(prefix="/ai", tags=["ai"])
 
 
 @router.get("/motivational")
-async def motivational_message(ai: bool = True, lang: str = "en"):
+async def motivational_message(
+    ai: bool = True,
+    lang: str = "en",
+    _user_id: uuid.UUID = Depends(get_current_user_id),
+):
     if not ai:
         return {"message": get_local_message(), "source": "local"}
     message = await generate_motivational_message(lang)
     return {"message": message, "source": "ai"}
 
 
+class ParseTaskRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
 @router.post("/parse-task")
-async def parse_task(body: dict):
-    text = body.get("text", "")
-    if not text:
-        return {"error": "text field required"}
-    result = await parse_natural_language_task(text)
+async def parse_task(
+    body: ParseTaskRequest,
+    _user_id: uuid.UUID = Depends(get_current_user_id),
+):
+    result = await parse_natural_language_task(body.text)
     return result
 
 
@@ -242,12 +254,7 @@ async def chat(
     )
 
 
-@router.post("/weekly-review", response_model=WeeklyAIReviewOut)
-async def generate_review(
-    body: dict = {},
-    db: Session = Depends(get_db),
-    user_id: uuid.UUID = Depends(get_current_user_id),
-):
+def _week_data(db: Session, user_id: uuid.UUID) -> tuple[int, int, dict]:
     today = date.today()
     iso = today.isocalendar()
     year, week = iso.year, iso.week
@@ -292,7 +299,7 @@ async def generate_review(
         HabitEntry.is_deleted == False,
     ).all()
 
-    week_data = {
+    return year, week, {
         "total_tasks": len(tasks),
         "completed_tasks": sum(1 for t in tasks if t.is_completed),
         "completed_task_titles": [t.title for t in tasks if t.is_completed],
@@ -304,10 +311,18 @@ async def generate_review(
         "habit_completions": len(habit_entries),
     }
 
-    language = (body.get("language") or "en") if isinstance(body, dict) else "en"
-    content = await generate_weekly_review(week_data, language)
-    model_used = settings.ollama_model if (settings.ai_provider or "").lower() == "ollama" else "gemini-2.5-flash-lite"
 
+def _first_name(db: Session, user_id: uuid.UUID) -> str | None:
+    user = db.get(User, user_id)
+    name = (user.display_name or "").strip() if user else ""
+    return name.split()[0] if name else None
+
+
+def _model_used() -> str:
+    return settings.ollama_model if (settings.ai_provider or "").lower() == "ollama" else "gemini-2.5-flash-lite"
+
+
+def _save_review(db: Session, user_id: uuid.UUID, year: int, week: int, content: str) -> WeeklyAIReview:
     # One review per week: refresh the existing row in place instead of piling up duplicates.
     review = db.query(WeeklyAIReview).filter(
         WeeklyAIReview.user_id == user_id,
@@ -318,7 +333,7 @@ async def generate_review(
 
     if review:
         review.content = content
-        review.model_used = model_used
+        review.model_used = _model_used()
         review.created_at = func.now()  # reflect the latest generation time
     else:
         review = WeeklyAIReview(
@@ -326,12 +341,54 @@ async def generate_review(
             year=year,
             week_number=week,
             content=content,
-            model_used=model_used,
+            model_used=_model_used(),
         )
         db.add(review)
     db.commit()
     db.refresh(review)
     return review
+
+
+@router.post("/weekly-review", response_model=WeeklyAIReviewOut)
+async def generate_review(
+    body: dict = {},
+    db: Session = Depends(get_db),
+    user_id: uuid.UUID = Depends(get_current_user_id),
+):
+    year, week, week_data = _week_data(db, user_id)
+    language = (body.get("language") or "en") if isinstance(body, dict) else "en"
+    content = await generate_weekly_review(week_data, language, _first_name(db, user_id))
+    return _save_review(db, user_id, year, week, content)
+
+
+@router.post("/weekly-review/stream")
+async def stream_review(
+    body: dict = {},
+    db: Session = Depends(get_db),
+    user_id: uuid.UUID = Depends(get_current_user_id),
+):
+    """Same as /weekly-review, but streams plain text while the model writes.
+    The cleaned text is saved when generation finishes; clients re-fetch it."""
+    year, week, week_data = _week_data(db, user_id)
+    first_name = _first_name(db, user_id)
+    language = (body.get("language") or "en") if isinstance(body, dict) else "en"
+
+    async def gen():
+        parts: list[str] = []
+        async for piece in stream_weekly_review(week_data, language, first_name):
+            parts.append(piece)
+            yield piece
+        content = clean_review_text("".join(parts))
+        if content:
+            # The request's session may already be closed while streaming; use a fresh one.
+            with SessionLocal() as s:
+                _save_review(s, user_id, year, week, content)
+
+    return StreamingResponse(
+        gen(),
+        media_type="text/plain; charset=utf-8",
+        headers={"X-Accel-Buffering": "no", "Cache-Control": "no-cache"},
+    )
 
 
 @router.get("/weekly-reviews", response_model=list[WeeklyAIReviewOut])

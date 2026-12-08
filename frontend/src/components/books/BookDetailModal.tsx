@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { X, Star, Trash2, BookOpen, Loader2, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { trackingApi, fetchBookCover, type BookEntry } from "@/lib/api";
@@ -27,9 +28,12 @@ export function BookCover({
       </div>
     );
   }
+  // Older saved covers asked Google for zoom=2, which shows an English
+  // "image not available" picture when that size doesn't exist.
+  const src = url.includes("books.google") ? url.replace("zoom=2", "zoom=1").replace("&edge=curl", "") : url;
   return (
     <img
-      src={url}
+      src={src}
       alt={alt}
       loading="lazy"
       onError={() => setFailed(true)}
@@ -119,6 +123,12 @@ export function BookDetailModal({ book, onClose, onUpdated, onDeleted }: Props) 
     return () => { document.body.style.overflow = prev; };
   }, []);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   // Reset confirm-delete if the book changes while the modal is open
   useEffect(() => { setConfirmDelete(false); }, [book.id]);
 
@@ -192,8 +202,8 @@ export function BookDetailModal({ book, onClose, onUpdated, onDeleted }: Props) 
   const inputCls = "w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring";
   const labelCls = "text-xs font-medium text-muted-foreground mb-1 block";
 
-  return (
-    <div className="fixed inset-0 z-[60] flex flex-col">
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[60] flex flex-col">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
 
       <div className="relative mt-auto sm:m-auto sm:w-full sm:max-w-lg flex flex-col max-h-[92dvh] rounded-t-2xl sm:rounded-2xl bg-background shadow-2xl overflow-hidden">
@@ -343,6 +353,7 @@ export function BookDetailModal({ book, onClose, onUpdated, onDeleted }: Props) 
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

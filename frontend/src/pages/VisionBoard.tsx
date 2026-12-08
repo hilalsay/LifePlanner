@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Plus, Pencil, Trash2, Check, X, ChevronRight, ChevronLeft, CircleCheck, Circle } from "lucide-react";
+import { Plus, Pencil, Trash2, Check, X, ChevronRight, ChevronLeft, CircleCheck, Circle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +15,7 @@ export function VisionBoard() {
   const [newAreaName, setNewAreaName] = useState("");
   const [selectedArea, setSelectedArea] = useState<string | null>(null);
   const [newGoalTitle, setNewGoalTitle] = useState("");
+  const [newGoalArea, setNewGoalArea] = useState<string>("");
   const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
   const [editingGoalValue, setEditingGoalValue] = useState("");
   const [detailGoal, setDetailGoal] = useState<YearlyGoal | null>(null);
@@ -35,13 +36,16 @@ export function VisionBoard() {
     if (editingGoalId) goalEditRef.current?.focus();
   }, [editingGoalId]);
 
-  const addArea = async () => {
-    if (!newAreaName.trim()) return;
+  const addArea = async (name = newAreaName) => {
+    if (!name.trim()) return;
     const color = AREA_COLORS[areas.length % AREA_COLORS.length];
-    const a = await planningApi.createLifeArea({ name: newAreaName.trim(), color });
+    const a = await planningApi.createLifeArea({ name: name.trim(), color });
     setAreas((as) => [...as, a]);
-    setNewAreaName("");
+    if (name === newAreaName) setNewAreaName("");
   };
+
+  // Keep the goal form's area picker in step with the selected area card.
+  useEffect(() => { setNewGoalArea(selectedArea ?? ""); }, [selectedArea]);
 
   const updateArea = async (id: string, data: Partial<LifeArea>) => {
     const updated = await planningApi.updateLifeArea(id, data);
@@ -59,7 +63,7 @@ export function VisionBoard() {
     const g = await planningApi.createYearlyGoal({
       year,
       title: newGoalTitle.trim(),
-      life_area_id: selectedArea ?? undefined,
+      life_area_id: newGoalArea || undefined,
     });
     setGoals((gs) => [...gs, g]);
     setNewGoalTitle("");
@@ -120,6 +124,34 @@ export function VisionBoard() {
           </div>
         </div>
 
+        {year === thisYear && new Date().getMonth() === 11 && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-primary-soft px-4 py-3 text-sm">
+            <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+            <span className="flex-1">{t("vision.nextYearHint", { year: thisYear + 1 })}</span>
+            <Button size="sm" variant="outline" onClick={() => setYear(thisYear + 1)}>
+              {t("vision.planYear", { year: thisYear + 1 })}
+            </Button>
+          </div>
+        )}
+
+        {areas.length === 0 && (
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">{t("vision.areasIntro")}</p>
+            <div className="flex flex-wrap gap-2">
+              {t("vision.areaExamples").split(",").map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => addArea(name.trim())}
+                  className="inline-flex items-center gap-1 rounded-full border bg-card px-3 py-1.5 text-sm hover:border-primary hover:bg-primary-soft"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden />{name.trim()}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {sortedAreas.map((area) => (
             <AreaCard
@@ -134,20 +166,23 @@ export function VisionBoard() {
           ))}
 
           <Card className="border-dashed">
-            <CardContent className="flex h-full items-center justify-center p-4">
+            <CardContent className="flex h-full flex-col justify-center gap-2 p-4">
+              <label htmlFor="new-area" className="text-sm font-medium">{t("vision.newAreaLabel")}</label>
               <div className="flex gap-2">
                 <input
+                  id="new-area"
                   type="text"
                   value={newAreaName}
                   onChange={(e) => setNewAreaName(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && addArea()}
                   placeholder={t("vision.newAreaPlaceholder")}
-                  className="w-32 rounded-md border bg-background px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-ring"
+                  className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                 />
-                <Button aria-label={t("common.add")} size="sm" variant="outline" onClick={addArea}>
-                  <Plus className="h-3 w-3" />
+                <Button aria-label={t("common.add")} size="sm" variant="outline" onClick={() => addArea()}>
+                  <Plus className="h-4 w-4" />
                 </Button>
               </div>
+              <p className="text-xs text-muted-foreground">{t("vision.newAreaHint")}</p>
             </CardContent>
           </Card>
         </div>
@@ -216,7 +251,19 @@ export function VisionBoard() {
                   ) : (
                     <>
                       <div className="flex-1 min-w-0">
-                        <span className={g.status === "completed" ? "text-sm text-muted-foreground line-through" : "text-sm"}>{g.title}</span>
+                        <button
+                          type="button"
+                          onClick={() => setDetailGoal(g)}
+                          title={t("vision.viewDetails")}
+                          className={`text-left hover:underline ${g.status === "completed" ? "text-sm text-muted-foreground line-through" : "text-sm"}`}
+                        >
+                          {g.title}
+                        </button>
+                        {area && !selectedArea && (
+                          <span className="ml-2 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: area.color }} />{area.name}
+                          </span>
+                        )}
                         {g.description && (
                           <p className="text-xs text-muted-foreground truncate mt-0.5">{g.description}</p>
                         )}
@@ -267,15 +314,29 @@ export function VisionBoard() {
               );
             })}
 
-            <div className="flex gap-2 pt-2">
+            <div className="flex flex-wrap gap-2 pt-2">
               <input
                 type="text"
+                aria-label={t("vision.addGoalPlaceholder")}
                 value={newGoalTitle}
                 onChange={(e) => setNewGoalTitle(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && addGoal()}
                 placeholder={selectedArea ? t("vision.addGoalToArea", { name: selectedAreaName ?? "" }) : t("vision.addGoalPlaceholder")}
-                className="flex-1 rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+                className="min-w-[12rem] flex-1 rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
               />
+              {areas.length > 0 && (
+                <select
+                  aria-label={t("vision.goalArea")}
+                  value={newGoalArea}
+                  onChange={(e) => setNewGoalArea(e.target.value)}
+                  className="rounded-md border bg-background px-2 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <option value="">{t("vision.noArea")}</option>
+                  {areas.filter((a) => a.is_active).map((a) => (
+                    <option key={a.id} value={a.id}>{a.name}</option>
+                  ))}
+                </select>
+              )}
               <Button aria-label={t("common.add")} size="sm" onClick={addGoal}>
                 <Plus className="h-4 w-4" />
               </Button>

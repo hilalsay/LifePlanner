@@ -5,23 +5,9 @@ import { inputClass } from "@/components/ui/input";
 import { trackingApi, type HealthEntry, type MoodEntry } from "@/lib/api";
 import { useI18n } from "@/contexts/LanguageContext";
 import { cn } from "@/lib/utils";
+import { MOOD_LEVELS, ENERGY_LEVELS, levelFor, type Level } from "@/lib/mood";
 
-// Five quick levels mapped onto the stored 1–10 scale.
-const LEVELS = [
-  { score: 2, emoji: "😞" },
-  { score: 4, emoji: "😕" },
-  { score: 6, emoji: "😐" },
-  { score: 8, emoji: "🙂" },
-  { score: 10, emoji: "😄" },
-];
-const ENERGY = [
-  { score: 2, emoji: "🪫" },
-  { score: 4, emoji: "😴" },
-  { score: 6, emoji: "🙂" },
-  { score: 8, emoji: "💪" },
-  { score: 10, emoji: "⚡" },
-];
-const nearest = (s?: number) => (s == null ? undefined : LEVELS.reduce((a, b) => (Math.abs(b.score - s) < Math.abs(a.score - s) ? b : a)).score);
+const nearest = (s?: number) => levelFor(s)?.score;
 
 type HealthField = "sleep_hours" | "water_glasses" | "exercise_minutes" | "steps" | "weight_kg";
 
@@ -74,20 +60,24 @@ export function CheckInCard({ dateStr }: { dateStr: string }) {
     if (value != null && !Number.isNaN(value)) run(() => trackingApi.upsertHealth({ entry_date: dateStr, [field]: value }));
   };
 
-  const scale = (label: string, levels: typeof LEVELS, value: number | undefined, which: "mood" | "energy") => (
-    <div className="flex items-center justify-between gap-3">
-      <span id={`ci-${which}`} className="w-16 shrink-0 text-sm font-medium">{label}</span>
-      <div role="radiogroup" aria-labelledby={`ci-${which}`} className="flex flex-1 justify-between gap-1 sm:justify-start sm:gap-2">
-        {levels.map((l, i) => (
+  const scale = (label: string, levels: Level[], value: number | undefined, which: "mood" | "energy") => {
+    const current = levels.find((l) => l.score === value);
+    return (
+    <div className="space-y-0.5">
+    <div className="flex items-center justify-between gap-2">
+      <span id={`ci-${which}`} className="w-14 shrink-0 text-sm font-medium">{label}</span>
+      <div role="radiogroup" aria-labelledby={`ci-${which}`} className="flex min-w-0 flex-1 justify-between gap-0.5">
+        {levels.map((l) => (
           <button
             key={l.score}
             type="button"
             role="radio"
             aria-checked={value === l.score}
-            aria-label={`${label} ${i + 1}/5`}
+            aria-label={`${label}: ${t(l.labelKey)} (${l.level}/5)`}
+            title={`${t(l.labelKey)} (${l.level}/5)`}
             onClick={() => pickMood(l.score, which)}
             className={cn(
-              "flex h-11 w-11 items-center justify-center rounded-full text-xl transition-[background-color,transform] duration-150 active:scale-90",
+              "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl transition-[background-color,transform] duration-150 active:scale-90",
               value === l.score ? "bg-primary-soft ring-2 ring-primary" : "grayscale-[60%] hover:bg-accent hover:grayscale-0",
             )}
           >
@@ -96,20 +86,38 @@ export function CheckInCard({ dateStr }: { dateStr: string }) {
         ))}
       </div>
     </div>
-  );
+    <p className="pl-16 text-xs text-muted-foreground" aria-hidden>{current ? `${t(current.labelKey)} · ${current.level}/5` : "\u00a0"}</p>
+    </div>
+    );
+  };
 
-  const stepper = (field: HealthField, label: string, step: number, unit: string) => {
+  const stepper = (field: HealthField, label: string, step: number, unit: string, start: number, max: number) => {
     const v = health[field] as number | undefined;
+    const clamp = (n: number) => Math.min(max, Math.max(0, n));
     return (
       <div className="flex items-center justify-between gap-2 rounded-lg bg-sunken px-3 py-1.5">
         <span className="text-sm font-medium">{label}</span>
         <div className="flex items-center gap-1">
-          <button type="button" aria-label={`${label} −`} onClick={() => setHealthField(field, Math.max(0, (v ?? 0) - step))}
+          <button type="button" aria-label={`${label} −`} onClick={() => setHealthField(field, clamp((v ?? start) - (v == null ? 0 : step)))}
             className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
             <Minus className="h-4 w-4" aria-hidden />
           </button>
-          <span className="w-12 text-center text-sm font-semibold tabular-nums" aria-live="polite">{v ?? "–"}{v != null ? unit : ""}</span>
-          <button type="button" aria-label={`${label} +`} onClick={() => setHealthField(field, (v ?? 0) + step)}
+          <input
+            type="number"
+            inputMode="decimal"
+            min={0}
+            max={max}
+            step={step}
+            aria-label={label}
+            placeholder="–"
+            defaultValue={v ?? ""}
+            key={`${dateStr}-${field}-${v ?? ""}`}
+            onBlur={(e) => { if (e.target.value !== "" && Number(e.target.value) !== v) setHealthField(field, clamp(Number(e.target.value))); }}
+            onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+            className="w-12 rounded-md bg-transparent text-center text-sm font-semibold tabular-nums outline-none [appearance:textfield] focus:bg-card focus:ring-2 focus:ring-ring [&::-webkit-inner-spin-button]:appearance-none"
+          />
+          <span className="w-10 text-xs text-muted-foreground">{unit}</span>
+          <button type="button" aria-label={`${label} +`} onClick={() => setHealthField(field, clamp(v == null ? start : v + step))}
             className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
             <Plus className="h-4 w-4" aria-hidden />
           </button>
@@ -118,15 +126,16 @@ export function CheckInCard({ dateStr }: { dateStr: string }) {
     );
   };
 
-  const numberField = (field: HealthField, label: string) => (
+  const numberField = (field: HealthField, label: string, unit: string, example: string) => (
     <label className="space-y-1 text-sm">
-      <span className="font-medium">{label}</span>
+      <span className="font-medium">{label} <span className="font-normal text-muted-foreground">({unit})</span></span>
       <input
         type="number"
         inputMode="decimal"
         min={0}
         defaultValue={(health[field] as number | undefined) ?? ""}
         key={`${dateStr}-${field}-${health[field] ?? ""}`}
+        placeholder={example}
         onBlur={(e) => e.target.value !== "" && setHealthField(field, Number(e.target.value))}
         className={cn(inputClass, "h-10")}
       />
@@ -141,11 +150,11 @@ export function CheckInCard({ dateStr }: { dateStr: string }) {
           <Check className="h-3.5 w-3.5" aria-hidden />{t("common.savedShort")}
         </span>
       </div>
-      {scale(t("tracking.mood"), LEVELS, mood, "mood")}
-      {scale(t("tracking.energy"), ENERGY, energy, "energy")}
+      {scale(t("tracking.mood"), MOOD_LEVELS, mood, "mood")}
+      {scale(t("tracking.energy"), ENERGY_LEVELS, energy, "energy")}
       <div className="grid gap-2">
-        {stepper("sleep_hours", t("tracking.sleepShort"), 0.5, "h")}
-        {stepper("water_glasses", t("tracking.waterShort"), 1, "")}
+        {stepper("sleep_hours", t("tracking.sleepShort"), 0.5, t("unit.hours"), 7, 24)}
+        {stepper("water_glasses", t("tracking.waterShort"), 1, t("unit.glasses"), 1, 30)}
       </div>
       <button
         type="button"
@@ -158,9 +167,9 @@ export function CheckInCard({ dateStr }: { dateStr: string }) {
       </button>
       {more && (
         <div className="grid grid-cols-3 gap-2">
-          {numberField("exercise_minutes", t("tracking.exerciseShort"))}
-          {numberField("steps", t("tracking.steps"))}
-          {numberField("weight_kg", t("tracking.weightShort"))}
+          {numberField("exercise_minutes", t("tracking.exerciseShort"), t("unit.minutes"), "30")}
+          {numberField("steps", t("tracking.steps"), t("unit.steps"), "8000")}
+          {numberField("weight_kg", t("tracking.weightShort"), "kg", "65")}
         </div>
       )}
       {error && <p role="alert" className="text-sm text-danger">{t("common.saveError")}</p>}

@@ -17,10 +17,11 @@ from app.schemas.tracking import (
 
 
 def _normalize_cover(url: Optional[str]) -> Optional[str]:
-    """Force https and request a higher-resolution Google Books cover."""
+    """Force https. Keep zoom=1: many books have no zoom=2 scan, and Google then
+    serves an English "image not available" picture instead of failing."""
     if not url:
         return None
-    return url.replace("http://", "https://").replace("zoom=1", "zoom=2")
+    return url.replace("http://", "https://").replace("zoom=2", "zoom=1").replace("&edge=curl", "")
 
 router = APIRouter(prefix="/tracking", tags=["tracking"])
 
@@ -157,7 +158,7 @@ def list_books(
 
 @router.get("/books/search", response_model=list[GoogleBookResult])
 async def search_books(
-    q: str = Query(..., min_length=1),
+    q: str = Query(..., min_length=1, max_length=200),
     max_results: int = Query(5, ge=1, le=10),
     user_id: uuid.UUID = Depends(get_current_user_id),
 ):

@@ -29,7 +29,7 @@ function weeksInMonth(year: number, month: number, t: TFn, locale: Locale): Week
     opts.push({
       year: cur.getFullYear(),
       week: getISOWeek(cur),
-      label: t("focusDetail.weekLabel", { n: getISOWeek(cur), date: format(cur, "MMM d", { locale }) }),
+      label: t("focusDetail.weekLabel", { n: getISOWeek(cur), date: format(cur, "d MMM", { locale }) }),
     });
     cur = addWeeks(cur, 1);
   }

@@ -258,6 +258,8 @@ def list_daily_tasks(
     task_date: Optional[date] = Query(None),
     overdue: bool = Query(False),
     unfinished_before: Optional[date] = Query(None),
+    date_from: Optional[date] = Query(None),
+    date_to: Optional[date] = Query(None),
     db: Session = Depends(get_db),
     user_id: uuid.UUID = Depends(get_current_user_id),
 ):
@@ -274,6 +276,10 @@ def list_daily_tasks(
         q = q.filter(DailyTask.task_date < unfinished_before, DailyTask.is_completed == False)
     elif task_date:
         q = q.filter(DailyTask.task_date == task_date)
+    elif date_from and date_to:
+        if (date_to - date_from).days > 62:
+            raise HTTPException(400, "Range too large")
+        q = q.filter(DailyTask.task_date >= date_from, DailyTask.task_date <= date_to)
     return q.order_by(DailyTask.deadline_date.asc().nullslast(), DailyTask.deadline_time.asc().nullslast(), DailyTask.created_at).all()
 
 

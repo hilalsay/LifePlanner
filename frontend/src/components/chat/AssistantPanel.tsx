@@ -18,7 +18,7 @@ import {
   Target,
   Paperclip,
 } from "lucide-react";
-import { format, parseISO } from "date-fns";
+import { format, parseISO, addDays } from "date-fns";
 import { cn, getISOWeek, toDateString } from "@/lib/utils";
 import { dateLocale } from "@/lib/dateLocale";
 import { Button } from "@/components/ui/button";
@@ -96,6 +96,7 @@ export function AssistantPanel({ open, onClose }: AssistantPanelProps) {
   const [thinking, setThinking] = useState(false);
   const [plan, setPlan] = useState<Suggestion[]>([]);
   const [planLoaded, setPlanLoaded] = useState(false);
+  const [planExtra, setPlanExtra] = useState<{ tomorrow: PlanLine[]; yearly: PlanLine[] }>({ tomorrow: [], yearly: [] });
   const [addedIds, setAddedIds] = useState<Set<string>>(new Set());
   const [savingId, setSavingId] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0); // seconds left before next send
@@ -136,12 +137,18 @@ export function AssistantPanel({ open, onClose }: AssistantPanelProps) {
     (async () => {
       try {
         const now = new Date();
-        const [focuses, priorities, habits, tasks] = await Promise.all([
+        const [focuses, priorities, habits, tasks, tomorrow, goals] = await Promise.all([
           planningApi.getMonthlyFocuses(now.getFullYear(), now.getMonth() + 1),
           planningApi.getWeeklyPriorities(now.getFullYear(), getISOWeek(now)),
           habitsApi.getHabits(true),
           planningApi.getDailyTasks(toDateString(now)),
+          planningApi.getDailyTasks(toDateString(addDays(now, 1))).catch(() => []),
+          planningApi.getYearlyGoals(now.getFullYear()).catch(() => []),
         ]);
+        setPlanExtra({
+          tomorrow: tomorrow.map((dt) => ({ id: dt.id, title: dt.title, description: dt.description, completed: dt.is_completed })),
+          yearly: goals.map((g) => ({ id: g.id, title: g.title, description: g.description, completed: g.status === "completed" })),
+        });
         setPlan([
           ...focuses.map((f) => ({ id: uid("plan"), kind: "monthly" as const, title: f.title, description: f.description })),
           ...priorities.map((p) => ({ id: uid("plan"), kind: "weekly" as const, title: p.title, description: p.description, completed: p.is_completed })),
@@ -359,7 +366,7 @@ export function AssistantPanel({ open, onClose }: AssistantPanelProps) {
     <>
       {/* Mobile backdrop */}
       <div
-        className="fixed inset-0 z-30 bg-black/40 sm:hidden"
+        className="fixed inset-0 z-30 bg-black/40 md:hidden"
         onClick={onClose}
         aria-hidden
       />
@@ -377,7 +384,7 @@ export function AssistantPanel({ open, onClose }: AssistantPanelProps) {
         }}
         onDrop={handleDrop}
         className={cn(
-          "fixed inset-y-0 right-0 z-40 flex w-full max-w-sm flex-col border-l bg-card shadow-xl",
+          "fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l bg-card shadow-xl md:max-w-sm",
           "sm:relative sm:z-auto sm:w-[380px] sm:max-w-none sm:shadow-none"
         )}
       >
@@ -509,7 +516,7 @@ export function AssistantPanel({ open, onClose }: AssistantPanelProps) {
             </div>
           </>
         ) : (
-          <PlanTab plan={plan} />
+          <PlanTab plan={plan} extra={planExtra} />
         )}
           </>
         )}
@@ -620,11 +627,11 @@ function SuggestionCard({
           {actionable ? t(`kind.${suggestion.kind}`) : suggestion.kind.replace(/_/g, " ")}
           {suggestion.date && (
             <span className="ml-1.5 normal-case text-primary">
-              · {format(parseISO(suggestion.date), "EEE, MMM d", { locale: dateLocale(lang) })}
+              · {format(parseISO(suggestion.date), "EEE d MMM", { locale: dateLocale(lang) })}
             </span>
           )}
         </div>
-        <div className="truncate text-sm font-medium">{suggestion.title}</div>
+        <div className="break-words text-sm font-medium">{suggestion.title}</div>
         {suggestion.description && (
           <div className="mt-0.5 text-xs text-muted-foreground">{suggestion.description}</div>
         )}
@@ -656,8 +663,14 @@ function SuggestionCard({
   );
 }
 
-function PlanTab({ plan }: { plan: Suggestion[] }) {
+type PlanLine = { id: string; title: string; description?: string | null; completed?: boolean };
+
+function PlanTab({ plan, extra }: { plan: Suggestion[]; extra: { tomorrow: PlanLine[]; yearly: PlanLine[] } }) {
   const { t } = useI18n();
+  const extraGroups = [
+    { key: "tomorrow", label: t("assistant.planTomorrow"), icon: CheckSquare, className: "text-success", items: extra.tomorrow },
+    { key: "yearly", label: t("assistant.planYearly"), icon: Target, className: "text-primary", items: extra.yearly },
+  ].filter((g) => g.items.length > 0);
   const order: SuggestionKind[] = ["monthly", "weekly", "habit", "task"];
   const groups = order
     .map((kind) => ({ kind, items: plan.filter((p) => p.kind === kind) }))
@@ -665,12 +678,12 @@ function PlanTab({ plan }: { plan: Suggestion[] }) {
 
   return (
     <div className="flex-1 min-h-0 space-y-5 overflow-y-auto px-4 pt-4 pb-20 md:pb-4">
-      {plan.length === 0 ? (
+      {plan.length === 0 && extraGroups.length === 0 ? (
         <p className="pt-8 text-center text-sm text-muted-foreground">
           {t("assistant.planEmpty")}
         </p>
       ) : (
-        groups.map((g) => {
+        [...groups.map((g) => {
           const meta = KIND_META[g.kind];
           const Icon = meta.icon;
           return (
@@ -682,7 +695,7 @@ function PlanTab({ plan }: { plan: Suggestion[] }) {
               <ul className="space-y-2">
                 {g.items.map((item) => (
                   <li key={item.id} className="rounded-lg border bg-background p-3">
-                    <div className="text-sm font-medium">{item.title}</div>
+                    <div className={cn("text-sm font-medium", item.completed && "text-muted-foreground line-through")}>{item.title}</div>
                     {item.description && (
                       <div className="mt-0.5 text-xs text-muted-foreground">{item.description}</div>
                     )}
@@ -691,7 +704,23 @@ function PlanTab({ plan }: { plan: Suggestion[] }) {
               </ul>
             </div>
           );
-        })
+        }),
+        ...extraGroups.map((g) => (
+          <div key={g.key}>
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <g.icon className={cn("h-3.5 w-3.5", g.className)} />
+              {g.label}
+            </div>
+            <ul className="space-y-2">
+              {g.items.map((item) => (
+                <li key={item.id} className="rounded-lg border bg-background p-3">
+                  <div className={cn("text-sm font-medium", item.completed && "text-muted-foreground line-through")}>{item.title}</div>
+                  {item.description && <div className="mt-0.5 text-xs text-muted-foreground">{item.description}</div>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))]
       )}
     </div>
   );
@@ -771,11 +800,22 @@ function AttachmentPicker({
 }
 
 function TypingIndicator() {
+  const { t } = useI18n();
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setSecs((n) => n + 1), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  // The local model can take 20–30 s; say so instead of showing bare dots.
+  const stage = secs < 4 ? "assistant.wait1" : secs < 12 ? "assistant.wait2" : "assistant.wait3";
   return (
-    <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-sm bg-muted px-3.5 py-3 w-fit">
-      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:-0.3s]" />
-      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:-0.15s]" />
-      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/60" />
+    <div role="status" className="flex w-fit max-w-[85%] items-center gap-2.5 rounded-2xl rounded-bl-sm bg-muted px-3.5 py-2.5">
+      <span className="flex items-center gap-1" aria-hidden>
+        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:-0.3s]" />
+        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:-0.15s]" />
+        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/60" />
+      </span>
+      <span className="text-xs text-muted-foreground">{t(stage)} · {secs} {t("unit.secShort")}</span>
     </div>
   );
 }

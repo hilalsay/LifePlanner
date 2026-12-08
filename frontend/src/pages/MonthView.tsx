@@ -29,7 +29,7 @@ function monthDeadlineText(
   if (diff < 0)  return { text: t("deadline.overdueByDays", { n: Math.abs(diff) }), overdue: true, urgent: false };
   if (diff === 0) return { text: t("deadline.dueToday"), overdue: false, urgent: true };
   if (diff === 1) return { text: t("deadline.dueTomorrow"), overdue: false, urgent: true };
-  return { text: t("deadline.dueOn", { date: format(parseISO(deadline_date), "MMM d", { locale }) }), overdue: false, urgent: false };
+  return { text: t("deadline.dueOn", { date: format(parseISO(deadline_date), "d MMM", { locale }) }), overdue: false, urgent: false };
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────

@@ -79,34 +79,124 @@ async def generate_motivational_message(language: str = "en") -> str:
     return text
 
 
-async def generate_weekly_review(week_data: dict, language: str = "en") -> str:
+_TAG_RE = re.compile(r"\[[^\]]{0,40}\]\s*")
+_PLACEHOLDER_RE = re.compile(r"\[[^\]\n]{1,60}\]")
+
+
+def _clean_title(title) -> str:
+    """Drop bracketed tags like "[Test]" so the model doesn't read them as words."""
+    return _TAG_RE.sub("", str(title or "")).strip(" -–:\t")
+
+
+def _level5(score):
+    """Stored 1–10 average → the 1–5 scale the app shows."""
+    return None if score is None else round(score / 2, 1)
+
+
+def _weekly_review_prompt(week_data: dict, language: str, first_name: Optional[str]) -> tuple[str, str]:
     lang_name = _LANG_NAME.get(language, "English")
+    is_tr = language == "tr"
+    address = (
+        "Address the reader directly and informally as \"sen\" (2nd person singular)."
+        if is_tr else "Address the reader directly as \"you\"."
+    )
+    name_rule = (
+        f"You may greet them by their first name, {first_name}."
+        if first_name else "Do not greet them by name."
+    )
     system = (
-        "You are a thoughtful, direct, and supportive personal coach writing a weekly "
-        f"review. Always write the entire review in {lang_name}."
+        "You are a thoughtful, direct and supportive personal coach writing a short weekly "
+        f"review inside a planner app. Write the entire review in natural, fluent, grammatically "
+        f"correct {lang_name}, with short clear sentences. {address} {name_rule} "
+        "Never output placeholders or template fields in square brackets (like [Name]), never "
+        "sign off with a signature, and never invent facts that are not in the data. "
+        "Quote task names exactly as given, in quotation marks."
     )
 
     def _fmt(items):
-        items = [str(i) for i in (items or []) if str(i).strip()]
-        return ", ".join(items) if items else "none"
+        items = [_clean_title(i) for i in (items or [])]
+        items = [i for i in items if i]
+        return "; ".join(f'"{i}"' for i in items) if items else "none"
 
-    prompt = f"""You are a thoughtful personal coach reviewing someone's week so far (Monday through today).
+    mood = _level5(week_data.get("avg_mood"))
+    energy = _level5(week_data.get("avg_energy"))
+    prompt = f"""Here is the user's week so far (Monday through today).
 
-Week data:
 - Tasks completed: {week_data.get('completed_tasks', 0)} of {week_data.get('total_tasks', 0)}
 - Completed tasks: {_fmt(week_data.get('completed_task_titles'))}
-- Still pending / missed: {_fmt(week_data.get('pending_task_titles'))}
+- Still open: {_fmt(week_data.get('pending_task_titles'))}
 - Weekly priorities: {_fmt(week_data.get('priorities'))}
 - Active habits: {_fmt(week_data.get('active_habits'))} ({week_data.get('habit_completions', 0)} check-ins this week)
-- Avg mood: {week_data.get('avg_mood', 'N/A')} / 10
-- Avg energy: {week_data.get('avg_energy', 'N/A')} / 10
+- Average mood: {mood if mood is not None else 'not logged'} / 5
+- Average energy: {energy if energy is not None else 'not logged'} / 5
 
-Write a warm, honest, 3-paragraph weekly review in {lang_name}. Reference specific tasks and priorities by name where it helps. Cover: what went well, what to improve, and one specific focus for the rest of the week. Be direct and supportive, not generic."""
+Write 3 short paragraphs (2–3 sentences each) in {lang_name}, separated by a blank line, with no headings or lists:
+1. What went well this week.
+2. What to improve, kindly and honestly.
+3. One specific focus for the rest of the week.
+Refer to specific tasks or priorities where it helps. If there is little data, say so briefly and keep it short."""
+    return system, prompt
 
+
+def clean_review_text(text: str) -> str:
+    """Remove leftover template placeholders and stray markdown from model output."""
+    lines = []
+    for line in (text or "").splitlines():
+        # A greeting line that is only a placeholder ("Merhaba [Müşterinin Adı],") goes entirely.
+        if _PLACEHOLDER_RE.search(line) and len(_PLACEHOLDER_RE.sub("", line).strip(" ,.!:")) <= 12:
+            continue
+        line = _PLACEHOLDER_RE.sub("", line)
+        line = re.sub(r"^\s*#+\s*", "", line).replace("**", "")
+        line = re.sub(r"[ \t]{2,}", " ", line)
+        lines.append(re.sub(r"\s+([,.!?;:])", r"\1", line).rstrip())
+    out = "\n".join(lines).strip()
+    return re.sub(r"\n{3,}", "\n\n", out)
+
+
+REVIEW_UNAVAILABLE = "AI review unavailable — configure an AI provider (Ollama or Gemini) in backend/.env to enable this feature."
+
+
+async def generate_weekly_review(week_data: dict, language: str = "en", first_name: Optional[str] = None) -> str:
+    system, prompt = _weekly_review_prompt(week_data, language, first_name)
     text = await _generate_text(system, prompt)
-    if not text:
-        return "AI review unavailable — configure an AI provider (Ollama or Gemini) in backend/.env to enable this feature."
-    return text
+    return clean_review_text(text) if text else REVIEW_UNAVAILABLE
+
+
+async def stream_weekly_review(week_data: dict, language: str = "en", first_name: Optional[str] = None):
+    """Yield the review as it is generated (Ollama streams; Gemini arrives in one piece)."""
+    import json as _json
+    import httpx
+
+    system, prompt = _weekly_review_prompt(week_data, language, first_name)
+    provider = (settings.ai_provider or "gemini").lower()
+    if provider == "ollama" and settings.ollama_base_url:
+        base = settings.ollama_base_url.rstrip("/")
+        payload = {
+            "model": settings.ollama_model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+            "stream": True,
+            "options": {"temperature": 0.5},
+        }
+        headers = {"Host": settings.ollama_host_header} if settings.ollama_host_header else {}
+        got_any = False
+        try:
+            async with httpx.AsyncClient(timeout=240) as client:
+                async with client.stream("POST", f"{base}/api/chat", json=payload, headers=headers) as resp:
+                    resp.raise_for_status()
+                    async for line in resp.aiter_lines():
+                        if not line.strip():
+                            continue
+                        piece = (_json.loads(line).get("message") or {}).get("content") or ""
+                        if piece:
+                            got_any = True
+                            yield piece
+            if got_any:
+                return
+        except Exception:
+            if got_any:
+                return
+    text = await _gemini_generate(system, prompt)
+    yield text or REVIEW_UNAVAILABLE
 
 
 async def parse_natural_language_task(text: str) -> dict:

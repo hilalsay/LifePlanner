@@ -19,10 +19,15 @@ _LIMITS: list[tuple[str, str, int, int]] = [
     ("POST", "/api/v1/auth/login", 10, 300),
     ("POST", "/api/v1/auth/register", 5, 3600),
     ("POST", "/api/v1/auth/refresh", 60, 300),
+    ("POST", "/api/v1/auth/verify-email", 20, 3600),
+    ("POST", "/api/v1/auth/resend-verification", 3, 3600),
     ("POST", "/api/v1/auth/me/avatar", 10, 3600),
+    ("POST", "/api/v1/account/delete", 5, 3600),
+    ("GET", "/api/v1/account/export", 10, 3600),
     ("POST", "/api/v1/ai/chat", 30, 300),
     ("POST", "/api/v1/ai/weekly-review", 10, 3600),
     ("POST", "/api/v1/ai/parse-task", 60, 300),
+    ("GET", "/api/v1/ai/motivational", 30, 3600),
     ("GET", "/api/v1/tracking/books/search", 60, 300),
 ]
 
@@ -78,7 +83,11 @@ def check_body_size(request: Request) -> Optional[JSONResponse]:
 
 
 def allowed_origins() -> set[str]:
-    origins = {"http://localhost:5173", "http://localhost:3000"}
+    """Browser origins allowed to make credentialed requests. Localhost dev
+    servers are only trusted outside production."""
+    origins: set[str] = set()
+    if settings.environment.lower() != "production":
+        origins |= {"http://localhost:5173", "http://localhost:3000"}
     if settings.frontend_url:
         origins.add(settings.frontend_url.rstrip("/"))
     return origins

@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/contexts/LanguageContext";
 import { SidebarContent } from "./Sidebar";
+import { LanguageToggle } from "@/components/LanguageToggle";
 
 interface MobileDrawerProps {
   open: boolean;
@@ -67,6 +68,9 @@ export function MobileDrawer({ open, onClose }: MobileDrawerProps) {
           <X className="h-5 w-5" aria-hidden />
         </button>
         <SidebarContent onNavigate={onClose} />
+        <div className="border-t px-3 py-2 pb-safe">
+          <LanguageToggle />
+        </div>
       </aside>
     </div>
   );

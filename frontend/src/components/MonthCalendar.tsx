@@ -19,8 +19,8 @@ import { planningApi, trackingApi, type DailyTask, type MoodEntry, type HealthEn
 import { toDateString } from "@/lib/utils";
 import { useI18n } from "@/contexts/LanguageContext";
 import { dateLocale } from "@/lib/dateLocale";
+import { levelFor, ENERGY_LEVELS } from "@/lib/mood";
 
-const MOOD_EMOJIS = ["", "😞", "😔", "😐", "🙂", "😊", "😄", "😁", "🤩", "🥳", "🌟"];
 
 // Background tint per mood score (1–10), red → green. Tinted for light/dark.
 const MOOD_BG: Record<number, string> = {
@@ -101,6 +101,7 @@ export function MonthCalendar({ month }: { month: Date }) {
   const { t, lang } = useI18n();
   const locale = dateLocale(lang);
   const [moodMap, setMoodMap] = useState<Record<string, MoodEntry>>({});
+  const [taskCounts, setTaskCounts] = useState<Record<string, { open: number; done: number }>>({});
 
   const [selectedDate, setSelectedDate] = useState<string | null>(() => toDateString(new Date()));
   const [selectedTasks, setSelectedTasks] = useState<DailyTask[]>([]);
@@ -121,6 +122,14 @@ export function MonthCalendar({ month }: { month: Date }) {
       const map: Record<string, MoodEntry> = {};
       entries.forEach((e) => { map[e.entry_date] = e; });
       setMoodMap(map);
+    }).catch(console.error);
+    planningApi.getDailyTasksRange(from, to).then((tasks) => {
+      const counts: Record<string, { open: number; done: number }> = {};
+      tasks.forEach((task) => {
+        const c = (counts[task.task_date] ??= { open: 0, done: 0 });
+        if (task.is_completed) c.done++; else c.open++;
+      });
+      setTaskCounts(counts);
     }).catch(console.error);
   }, [year, monthNum]);
 
@@ -173,11 +182,17 @@ export function MonthCalendar({ month }: { month: Date }) {
             const isToday = dateStr === today;
             const isSelected = dateStr === selectedDate;
             const moodBg = moodEntry && isCurrentMonth ? MOOD_BG[moodEntry.mood_score] ?? "" : "";
+            const counts = isCurrentMonth ? taskCounts[dateStr] : undefined;
+            const moodLevel = levelFor(moodEntry?.mood_score);
             return (
               <button
                 key={dateStr}
                 onClick={() => selectDay(dateStr)}
-                aria-label={format(new Date(dateStr + "T00:00:00"), "PPPP", { locale })}
+                aria-label={[
+                  format(new Date(dateStr + "T00:00:00"), "PPPP", { locale }),
+                  counts ? t("month.taskCount", { n: counts.open + counts.done }) : "",
+                  moodLevel ? `${t("tracking.mood")}: ${t(moodLevel.labelKey)}` : "",
+                ].filter(Boolean).join(", ")}
                 aria-pressed={isSelected}
                 className={`flex min-h-[44px] flex-col items-center gap-0.5 border-b border-r py-1.5 transition-colors hover:bg-accent last:border-r-0 ${moodBg} ${
                   isSelected
@@ -192,8 +207,12 @@ export function MonthCalendar({ month }: { month: Date }) {
                 >
                   {day}
                 </span>
-                <span className="h-4 text-sm leading-none">
-                  {moodEntry ? MOOD_EMOJIS[moodEntry.mood_score] : ""}
+                <span className="h-4 text-sm leading-none" aria-hidden>
+                  {moodLevel ? moodLevel.emoji : ""}
+                </span>
+                <span className="flex h-1.5 items-center gap-0.5" aria-hidden>
+                  {counts && counts.open > 0 && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
+                  {counts && counts.done > 0 && <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/40" />}
                 </span>
               </button>
             );
@@ -210,6 +229,7 @@ export function MonthCalendar({ month }: { month: Date }) {
           ))}
         </div>
         <span>{t("overview.moodHigh")}</span>
+        <span className="ml-3 inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-primary" />{t("month.hasTasks")}</span>
       </div>
 
       {/* day detail */}
@@ -218,7 +238,7 @@ export function MonthCalendar({ month }: { month: Date }) {
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="text-base">
-                {format(new Date(selectedDate + "T00:00:00"), "EEEE, MMMM d", { locale })}
+                {format(new Date(selectedDate + "T00:00:00"), "d MMMM EEEE", { locale })}
                 {selectedDate === today && (
                   <span className="ml-2 text-xs font-normal text-muted-foreground">{t("common.today")}</span>
                 )}
@@ -278,12 +298,12 @@ export function MonthCalendar({ month }: { month: Date }) {
                     <p className="text-sm text-muted-foreground">{t("overview.noMood")}</p>
                   ) : (
                     <div className="flex items-start gap-3">
-                      <span className="text-3xl leading-none">{MOOD_EMOJIS[selectedMood.mood_score]}</span>
+                      <span className="text-3xl leading-none" aria-hidden>{levelFor(selectedMood.mood_score)?.emoji}</span>
                       <div>
                         <p className="text-sm">
-                          {t("tracking.mood")} <span className="font-semibold">{selectedMood.mood_score}/10</span>
+                          {t("tracking.mood")} <span className="font-semibold">{t(levelFor(selectedMood.mood_score)!.labelKey)} · {levelFor(selectedMood.mood_score)!.level}/5</span>
                           <span className="mx-1.5 text-muted-foreground">·</span>
-                          {t("tracking.energy")} <span className="font-semibold">{selectedMood.energy_score}/10</span>
+                          {t("tracking.energy")} <span className="font-semibold">{t(levelFor(selectedMood.energy_score, ENERGY_LEVELS)!.labelKey)} · {levelFor(selectedMood.energy_score, ENERGY_LEVELS)!.level}/5</span>
                         </p>
                         {selectedMood.notes && (
                           <p className="mt-1 text-sm text-muted-foreground">{selectedMood.notes}</p>
@@ -309,7 +329,7 @@ export function MonthCalendar({ month }: { month: Date }) {
                         )}
                         {selectedHealth.water_glasses != null && (
                           <div className="rounded-md border px-3 py-2 text-center">
-                            <p className="text-lg font-semibold">{selectedHealth.water_glasses}</p>
+                            <p className="text-lg font-semibold">{selectedHealth.water_glasses} <span className="text-xs font-normal text-muted-foreground">{t("unit.glasses")}</span></p>
                             <p className="text-xs text-muted-foreground">{t("tracking.waterShort")}</p>
                           </div>
                         )}
