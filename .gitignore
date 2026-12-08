@@ -1,5 +1,11 @@
-# Environment
+# Environment (and any backups of it)
 .env
+.env.*
+!.env.example
+*.bak
+*.bak-*
+*.bak.*
+.backup-*/
 *.env.local
 
 # Uploaded files (avatars, etc.)
@@ -20,6 +26,8 @@ dist/
 node_modules/
 dist/
 dev-dist/
+dist-old/
+dist-new/
 .vite/
 
 # Editor

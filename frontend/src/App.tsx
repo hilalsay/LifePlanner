@@ -8,6 +8,7 @@ import { Layout } from "@/components/layout/Layout";
 import { LandingPage } from "@/pages/LandingPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { RegisterPage } from "@/pages/RegisterPage";
+import { VerifyEmailPage } from "@/pages/VerifyEmailPage";
 import { DayView } from "@/pages/DayView";
 import { WeekView } from "@/pages/WeekView";
 import { MonthView } from "@/pages/MonthView";
@@ -28,6 +29,7 @@ export default function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
               <Route path="/today" element={<DayView />} />

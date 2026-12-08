@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { LanguageToggle } from "@/components/LanguageToggle";
+import { CheckEmailPanel } from "@/components/auth/CheckEmailPanel";
 import { useAuth } from "@/contexts/AuthContext";
 import { useI18n } from "@/contexts/LanguageContext";
 import { OAUTH_ENABLED } from "@/lib/features";
@@ -14,6 +15,7 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
 
   // Check for OAuth error in query string
   useEffect(() => {
@@ -34,6 +36,8 @@ export function LoginPage() {
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
       if (msg === "Invalid email or password") setError(t("auth.invalidCredentials"));
+      else if (msg === "Email not verified") setUnverifiedEmail(email.trim().toLowerCase());
+      else if (msg.startsWith("Too many requests")) setError(t("auth.tooManyRequests"));
       else setError(t("auth.signInFailed"));
     } finally {
       setIsSubmitting(false);
@@ -57,6 +61,15 @@ export function LoginPage() {
           </p>
         </CardHeader>
 
+        {unverifiedEmail ? (
+          <CardContent>
+            <CheckEmailPanel
+              email={unverifiedEmail}
+              intro={t("auth.emailNotVerified")}
+              onBack={() => setUnverifiedEmail(null)}
+            />
+          </CardContent>
+        ) : (
         <CardContent className="space-y-4">
           {error && (
             <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-danger">
@@ -152,6 +165,7 @@ export function LoginPage() {
             </Link>
           </p>
         </CardContent>
+        )}
       </Card>
     </div>
   );

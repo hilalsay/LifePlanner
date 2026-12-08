@@ -5,6 +5,7 @@ from app.models.tracking import MoodEntry, HealthEntry, BookEntry, WeeklyAIRevie
 from app.models.user import User
 from app.models.chat import Conversation, ChatMessage
 from app.models.activity import UserActivity
+from app.models.security import SecurityEvent
 
 __all__ = [
     "Base",
@@ -25,4 +26,5 @@ __all__ = [
     "Conversation",
     "ChatMessage",
     "UserActivity",
+    "SecurityEvent",
 ]

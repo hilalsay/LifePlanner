@@ -3,18 +3,29 @@ from typing import Optional
 
 import httpx
 from authlib.integrations.starlette_client import OAuth
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, UploadFile, File
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Request, Response, UploadFile, File
 from fastapi.responses import RedirectResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
+from app.services import security_log
+from app.services.email_service import send_verification_email
 from app.models.user import User
-from app.schemas.auth import LoginRequest, RegisterRequest, UserOut, UserUpdate
+from app.schemas.auth import (
+    LoginRequest,
+    RegisterRequest,
+    ResendVerificationRequest,
+    UserOut,
+    UserUpdate,
+    VerifyEmailRequest,
+)
 from app.services.auth_service import (
     create_access_token,
+    create_email_verify_token,
     create_refresh_token,
+    decode_email_verify_token,
     decode_refresh_token,
     hash_password,
     verify_password,
@@ -73,6 +84,7 @@ def clear_auth_cookies(response: Response) -> None:
 
 def _get_or_create_oauth_user(
     db: Session,
+    request: Optional[Request],
     provider: str,
     provider_id: str,
     email: str,
@@ -86,7 +98,16 @@ def _get_or_create_oauth_user(
     # check if email already exists (different provider)
     user = db.query(User).filter(func.lower(User.email) == email).first()
     if user:
-        # link existing account
+        # Link to the existing account. The OAuth provider has proven this
+        # email belongs to the caller. If the account was never verified,
+        # whoever registered it did not own the address: drop their password
+        # so they cannot sign in to it alongside the real owner.
+        if not user.email_verified:
+            if user.password_hash and request is not None:
+                security_log.record(request, "takeover_blocked", email=email, user_id=user.id,
+                                    detail=f"{provider} sign-in removed the password of an unverified account")
+            user.password_hash = None
+            user.email_verified = True
         user.provider_id = provider_id
         db.commit()
         return user
@@ -96,6 +117,7 @@ def _get_or_create_oauth_user(
         provider_id=provider_id,
         display_name=display_name,
         avatar_url=avatar_url,
+        email_verified=True,
     )
     db.add(user)
     db.commit()
@@ -105,35 +127,94 @@ def _get_or_create_oauth_user(
 
 # ── Email/Password ────────────────────────────────────────────────────────────
 
-@router.post("/register", response_model=UserOut)
-def register(data: RegisterRequest, response: Response, db: Session = Depends(get_db)):
-    if db.query(User).filter(func.lower(User.email) == data.email).first():
-        raise HTTPException(400, "Email already registered")
+@router.post("/register", status_code=202)
+def register(data: RegisterRequest, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)):
+    """Create an unverified account and email a confirmation link. No session yet."""
     if len(data.password) < 8:
         raise HTTPException(400, "Password must be at least 8 characters")
-    user = User(
-        email=data.email,
-        password_hash=hash_password(data.password),
-        display_name=data.display_name,
-        provider="email",
-    )
-    db.add(user)
+    user = db.query(User).filter(func.lower(User.email) == data.email).first()
+    if user and user.email_verified:
+        raise HTTPException(400, "Email already registered")
+    if user:
+        # Unverified: nobody has proven they own this address, so the newest
+        # sign-up replaces the old credentials. Only the inbox owner can finish.
+        if user.provider != "email":
+            raise HTTPException(400, "Email already registered")
+        user.password_hash = hash_password(data.password)
+        user.display_name = data.display_name
+    else:
+        user = User(
+            email=data.email,
+            password_hash=hash_password(data.password),
+            display_name=data.display_name,
+            provider="email",
+            email_verified=False,
+        )
+        db.add(user)
     db.commit()
     db.refresh(user)
+    security_log.record(request, "signup", status=202, email=user.email, user_id=user.id,
+                        detail=f"name={data.display_name}" if data.display_name else None)
+    background.add_task(
+        send_verification_email, user.email, create_email_verify_token(user.id, user.email), data.language
+    )
+    return {"message": "Verification email sent", "email": user.email}
+
+
+@router.post("/verify-email", response_model=UserOut)
+def verify_email(data: VerifyEmailRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+    decoded = decode_email_verify_token(data.token)
+    if not decoded:
+        raise HTTPException(400, "Invalid or expired verification link")
+    user_id, email = decoded
+    user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
+    if not user or user.email != email:
+        raise HTTPException(400, "Invalid or expired verification link")
+    if not user.email_verified:
+        user.email_verified = True
+        db.commit()
+        db.refresh(user)
+        security_log.record(request, "email_verified", status=200, email=user.email, user_id=user.id)
     set_auth_cookies(response, create_access_token(user.id), create_refresh_token(user.id))
     return user
 
 
+@router.post("/resend-verification", status_code=202)
+def resend_verification(data: ResendVerificationRequest, background: BackgroundTasks, db: Session = Depends(get_db)):
+    # Same response whether or not the account exists, to avoid leaking sign-ups.
+    user = db.query(User).filter(func.lower(User.email) == data.email, User.is_active == True).first()
+    if user and not user.email_verified and user.password_hash:
+        background.add_task(
+            send_verification_email, user.email, create_email_verify_token(user.id, user.email), data.language
+        )
+    return {"message": "If that account needs verification, an email is on its way"}
+
+
+LOCKOUT_FAILURES = 10  # per email, across all IPs
+LOCKOUT_MINUTES = 15
+
+
 @router.post("/login", response_model=UserOut)
-def login(data: LoginRequest, response: Response, db: Session = Depends(get_db)):
+def login(data: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+    if security_log.recent_failed_logins(data.email, LOCKOUT_MINUTES) >= LOCKOUT_FAILURES:
+        security_log.record(request, "account_locked", status=429, email=data.email,
+                            detail=f">= {LOCKOUT_FAILURES} failed logins in {LOCKOUT_MINUTES} min")
+        raise HTTPException(429, "Too many requests. Please wait a moment and try again.")
     user = (
         db.query(User).filter(User.email == data.email).first()
         or db.query(User).filter(func.lower(User.email) == data.email).first()
     )
     if not user or not user.password_hash or not verify_password(data.password, user.password_hash):
+        security_log.record(request, "login_failed", status=401, email=data.email,
+                            user_id=user.id if user else None,
+                            detail=None if user else "no such account")
         raise HTTPException(401, "Invalid email or password")
     if not user.is_active:
+        security_log.record(request, "login_failed", status=403, email=data.email, user_id=user.id, detail="account disabled")
         raise HTTPException(403, "Account disabled")
+    if not user.email_verified:
+        security_log.record(request, "login_unverified", status=403, email=data.email, user_id=user.id)
+        raise HTTPException(403, "Email not verified")
     set_auth_cookies(response, create_access_token(user.id), create_refresh_token(user.id))
     return user
 
@@ -155,7 +236,7 @@ def me(
     user_id = decode_access_token(access_token)
     if not user_id:
         raise HTTPException(401, "Invalid or expired token")
-    user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
+    user = db.query(User).filter(User.id == user_id, User.is_active == True, User.email_verified == True).first()
     if not user:
         raise HTTPException(401, "User not found")
     return user
@@ -173,7 +254,7 @@ def update_me(
     user_id = decode_access_token(access_token)
     if not user_id:
         raise HTTPException(401, "Invalid or expired token")
-    user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
+    user = db.query(User).filter(User.id == user_id, User.is_active == True, User.email_verified == True).first()
     if not user:
         raise HTTPException(401, "User not found")
 
@@ -208,7 +289,7 @@ async def upload_avatar(
     user_id = decode_access_token(access_token)
     if not user_id:
         raise HTTPException(401, "Invalid or expired token")
-    user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
+    user = db.query(User).filter(User.id == user_id, User.is_active == True, User.email_verified == True).first()
     if not user:
         raise HTTPException(401, "User not found")
 
@@ -248,7 +329,7 @@ def refresh_token(
     user_id = decode_refresh_token(refresh_token)
     if not user_id:
         raise HTTPException(401, "Invalid or expired refresh token")
-    user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
+    user = db.query(User).filter(User.id == user_id, User.is_active == True, User.email_verified == True).first()
     if not user:
         raise HTTPException(401, "User not found")
     new_access = create_access_token(user.id)
@@ -279,6 +360,7 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
             raise HTTPException(400, "No verified email from Google")
         user = _get_or_create_oauth_user(
             db,
+            request,
             provider="google",
             provider_id=user_info.get("sub", ""),
             email=email,
@@ -324,6 +406,7 @@ async def github_callback(request: Request, db: Session = Depends(get_db)):
             return RedirectResponse(f"{settings.frontend_url}/login?error=no_email")
         user = _get_or_create_oauth_user(
             db,
+            request,
             provider="github",
             provider_id=str(user_data.get("id", "")),
             email=email,

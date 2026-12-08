@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 def _normalize_email(v: str) -> str:
@@ -11,6 +11,16 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(max_length=128)
     display_name: Optional[str] = Field(None, max_length=100)
+    language: Literal["en", "tr"] = "en"
+
+    _email = field_validator("email")(_normalize_email)
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(max_length=2000)
+
+class ResendVerificationRequest(BaseModel):
+    email: EmailStr
+    language: Literal["en", "tr"] = "en"
 
     _email = field_validator("email")(_normalize_email)
 

@@ -22,7 +22,9 @@ interface AuthContextValue {
   user: User | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, displayName?: string) => Promise<void>;
+  register: (email: string, password: string, displayName: string | undefined, language: string) => Promise<void>;
+  verifyEmail: (token: string) => Promise<void>;
+  resendVerification: (email: string, language: string) => Promise<void>;
   logout: () => Promise<void>;
   updateProfile: (data: { display_name?: string; avatar_url?: string }) => Promise<void>;
   uploadAvatar: (file: File) => Promise<void>;
@@ -31,6 +33,19 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 const BASE = "/api/v1";
+
+/** Throw an Error whose message is the API's `detail` string when there is one. */
+async function throwApiError(res: Response): Promise<never> {
+  const text = await res.text();
+  let detail = text;
+  try {
+    const parsed = JSON.parse(text);
+    if (typeof parsed?.detail === "string") detail = parsed.detail;
+  } catch {
+    // not JSON
+  }
+  throw new Error(detail || `HTTP ${res.status}`);
+}
 
 async function fetchMe(): Promise<User | null> {
   const res = await fetch(`${BASE}/auth/me`, { credentials: "include" });
@@ -91,10 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       credentials: "include",
       body: JSON.stringify({ email, password }),
     });
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(text || `HTTP ${res.status}`);
-    }
+    if (!res.ok) await throwApiError(res);
     const data: User = await res.json();
     setUser(data);
   }
@@ -102,9 +114,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function register(
     email: string,
     password: string,
-    displayName?: string
+    displayName: string | undefined,
+    language: string
   ): Promise<void> {
-    const body: Record<string, string> = { email, password };
+    // Creates an unverified account; the session starts after the email link is opened.
+    const body: Record<string, string> = { email, password, language };
     if (displayName) body.display_name = displayName;
 
     const res = await fetch(`${BASE}/auth/register`, {
@@ -113,12 +127,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       credentials: "include",
       body: JSON.stringify(body),
     });
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(text || `HTTP ${res.status}`);
-    }
+    if (!res.ok) await throwApiError(res);
+  }
+
+  async function verifyEmail(token: string): Promise<void> {
+    const res = await fetch(`${BASE}/auth/verify-email`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ token }),
+    });
+    if (!res.ok) await throwApiError(res);
     const data: User = await res.json();
     setUser(data);
+  }
+
+  async function resendVerification(email: string, language: string): Promise<void> {
+    const res = await fetch(`${BASE}/auth/resend-verification`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ email, language }),
+    });
+    if (!res.ok) await throwApiError(res);
   }
 
   async function updateProfile(data: { display_name?: string; avatar_url?: string }): Promise<void> {
@@ -169,7 +200,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   logoutRef.current = logout;
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout, updateProfile, uploadAvatar }}>
+    <AuthContext.Provider value={{ user, isLoading, login, register, verifyEmail, resendVerification, logout, updateProfile, uploadAvatar }}>
       {children}
     </AuthContext.Provider>
   );

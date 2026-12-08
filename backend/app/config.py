@@ -35,6 +35,13 @@ class Settings(BaseSettings):
     github_client_id: str = ""
     github_client_secret: str = ""
     environment: str = "development"
+    # Outgoing email (sign-up verification). Port 465 = implicit TLS, else STARTTLS.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""  # e.g. "Life Planner <no-reply@example.com>"
+    email_verify_expire_hours: int = 24
     # URLs
     frontend_url: str = "http://localhost:5173"
     backend_url: str = "http://localhost:8000"

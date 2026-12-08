@@ -16,7 +16,7 @@ A personal productivity web app for planning, habit tracking, mood logging, read
 - **Daily motivation** — a witty motivational line on the dashboard, AI-generated or from a built-in fallback set
 - **Settings** — avatar upload, language toggle (English / Turkish), hide-completed preference
 - **Installable PWA** — add to home screen / desktop; service worker precaches the app shell for fast loads and offline launch
-- **Auth** — email/password registration and Google sign-in; JWT via httponly cookies
+- **Auth** — email/password registration with email confirmation, and Google sign-in; JWT via httponly cookies
 - **Admin panel** (`/admin`) — for admin users: KPIs, daily active users, sign-ups, feature adoption, and a searchable user table with per-user drill-down. Only request counts are tracked, never content
 - **Security hardening** — per-IP rate limits on auth, AI and search endpoints, cross-site request (Origin) checks, a 256 KB JSON body cap, content-sniffed avatar uploads, and a refusal to start in production with weak secrets
 
@@ -103,6 +103,18 @@ Create `backend/.env` (copy from `.env.example` in the repo root).
 | `COOKIE_SECURE` | `false` | Set `true` in production (requires HTTPS) |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `15` | Access token lifetime |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | `7` | Refresh token lifetime |
+
+### Email (sign-up verification)
+
+New email/password accounts must confirm their address before they can sign in. Without `SMTP_HOST`, the confirmation link is only written to the backend log, which is fine for local development.
+
+| Variable | Default | Description |
+|---|---|---|
+| `SMTP_HOST` | — | SMTP server. Required in production, or nobody can finish signing up |
+| `SMTP_PORT` | `587` | `465` uses implicit TLS; any other port uses STARTTLS |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | — | SMTP login |
+| `SMTP_FROM` | — | Sender, e.g. `Life Planner <no-reply@example.com>` |
+| `EMAIL_VERIFY_EXPIRE_HOURS` | `24` | How long a confirmation link stays valid |
 
 ### OAuth (optional)
 

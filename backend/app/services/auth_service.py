@@ -37,6 +37,26 @@ def create_refresh_token(user_id: uuid.UUID) -> str:
     )
 
 
+def create_email_verify_token(user_id: uuid.UUID, email: str) -> str:
+    expire = datetime.now(timezone.utc) + timedelta(hours=settings.email_verify_expire_hours)
+    return jwt.encode(
+        {"sub": str(user_id), "email": email, "type": "verify_email", "exp": expire},
+        settings.jwt_secret_key,
+        algorithm=settings.jwt_algorithm,
+    )
+
+
+def decode_email_verify_token(token: str) -> Optional[tuple[uuid.UUID, str]]:
+    """Return (user_id, email) if the token is a valid, unexpired verification token."""
+    try:
+        payload = jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm])
+        if payload.get("type") != "verify_email":
+            return None
+        return uuid.UUID(payload["sub"]), str(payload["email"])
+    except (JWTError, ValueError, KeyError):
+        return None
+
+
 def decode_access_token(token: str) -> Optional[uuid.UUID]:
     try:
         payload = jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm])

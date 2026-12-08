@@ -3,18 +3,20 @@ import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { LanguageToggle } from "@/components/LanguageToggle";
+import { CheckEmailPanel } from "@/components/auth/CheckEmailPanel";
 import { useAuth } from "@/contexts/AuthContext";
 import { useI18n } from "@/contexts/LanguageContext";
 import { OAUTH_ENABLED } from "@/lib/features";
 
 export function RegisterPage() {
   const { register } = useAuth();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -27,11 +29,12 @@ export function RegisterPage() {
 
     setIsSubmitting(true);
     try {
-      await register(email, password, displayName || undefined);
-      window.location.href = "/today";
+      await register(email, password, displayName || undefined, lang);
+      setSentTo(email.trim().toLowerCase());
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
       if (msg === "Email already registered") setError(t("auth.emailTaken"));
+      else if (msg.startsWith("Too many requests")) setError(t("auth.tooManyRequests"));
       else setError(t("auth.registrationFailed"));
     } finally {
       setIsSubmitting(false);
@@ -55,6 +58,11 @@ export function RegisterPage() {
           </p>
         </CardHeader>
 
+        {sentTo ? (
+          <CardContent>
+            <CheckEmailPanel email={sentTo} />
+          </CardContent>
+        ) : (
         <CardContent className="space-y-4">
           {error && (
             <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-danger">
@@ -166,6 +174,7 @@ export function RegisterPage() {
             </Link>
           </p>
         </CardContent>
+        )}
       </Card>
     </div>
   );

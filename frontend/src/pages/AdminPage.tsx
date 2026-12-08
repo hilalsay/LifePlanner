@@ -1,7 +1,11 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { format, formatDistanceToNowStrict, parseISO } from "date-fns";
-import { ChevronDown, ChevronRight, Search, ShieldAlert, Users } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { BarChart3, ChevronDown, ChevronRight, Search, Shield, ShieldAlert, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { SecurityPanel } from "@/components/admin/SecurityPanel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Bar, Columns, Stat } from "@/components/admin/charts";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state";
 import { useAuth } from "@/contexts/AuthContext";
@@ -39,81 +43,29 @@ const ago = (iso: string | null) =>
   iso ? formatDistanceToNowStrict(parseISO(iso), { addSuffix: true }) : "—";
 const day = (iso: string) => format(parseISO(iso), "MMM d");
 
-// ── Small building blocks ────────────────────────────────────────────────────
-
-function Stat({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
-  return (
-    <Card className="p-4">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="mt-1 font-display text-2xl font-semibold tabular-nums">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
-    </Card>
-  );
-}
-
-/** Single-series column chart with a hover readout. */
-function Columns({ data, unit, height = 120 }: { data: { day: string; value: number }[]; unit: string; height?: number }) {
-  const [hover, setHover] = useState<number | null>(null);
-  const max = Math.max(1, ...data.map((d) => d.value));
-  const total = data.reduce((s, d) => s + d.value, 0);
-  const shown = hover != null ? data[hover] : null;
-  return (
-    <div>
-      <p className="mb-2 h-5 text-sm tabular-nums text-muted-foreground" aria-live="polite">
-        {shown ? (
-          <><span className="font-semibold text-foreground">{shown.value}</span> {unit} · {day(shown.day)}</>
-        ) : (
-          <>Peak <span className="font-semibold text-foreground">{max === 1 && total === 0 ? 0 : max}</span> · hover a column</>
-        )}
-      </p>
-      <div
-        role="img"
-        aria-label={`${unit} per day, ${data.length} days, total ${total}, peak ${max}`}
-        className="relative flex items-end gap-[2px] border-b border-border"
-        style={{ height }}
-        onMouseLeave={() => setHover(null)}
-      >
-        {data.map((d, i) => (
-          <div
-            key={d.day}
-            className="flex h-full flex-1 cursor-default items-end"
-            onMouseEnter={() => setHover(i)}
-          >
-            <div
-              className={cn(
-                "w-full rounded-t-[4px] transition-colors",
-                hover === i ? "bg-primary" : "bg-primary/70",
-                d.value === 0 && "bg-transparent"
-              )}
-              style={{ height: `${(d.value / max) * 100}%`, minHeight: d.value ? 2 : 0 }}
-            />
-          </div>
-        ))}
-      </div>
-      {data.length > 0 && (
-        <div className="mt-1 flex justify-between text-xs text-muted-foreground">
-          <span>{day(data[0].day)}</span>
-          <span>{day(data[data.length - 1].day)}</span>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Horizontal magnitude bar with the number beside it (one hue). */
-function Bar({ value, max }: { value: number; max: number }) {
-  return (
-    <div className="h-2 w-full rounded-full bg-sunken">
-      <div className="h-2 rounded-full bg-primary/80" style={{ width: `${max ? (value / max) * 100 : 0}%` }} />
-    </div>
-  );
-}
-
 // ── User detail (expanded row) ──────────────────────────────────────────────
 
-function UserDetail({ id, days }: { id: string; days: number }) {
+function UserDetail({ id, days, onChanged }: { id: string; days: number; onChanged: () => void }) {
+  const { user: me } = useAuth();
   const [data, setData] = useState<AdminUserDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function toggleActive() {
+    if (!data) return;
+    const next = !data.user.is_active;
+    if (!next && !window.confirm(`Disable ${data.user.email}? They will be signed out within 15 minutes and can't sign in again until re-enabled.`)) return;
+    setSaving(true);
+    try {
+      await adminApi.setActive(id, next);
+      setData({ ...data, user: { ...data.user, is_active: next } });
+      onChanged();
+    } catch (e) {
+      setError(String((e as Error).message ?? e));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   useEffect(() => {
     setData(null);
@@ -125,6 +77,18 @@ function UserDetail({ id, days }: { id: string; days: number }) {
 
   const maxContent = Math.max(1, ...data.content.map((c) => c.count));
   return (
+    <div className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-3 py-2 text-sm">
+      <span>
+        Account: <strong className={data.user.is_active ? "text-success" : "text-danger"}>{data.user.is_active ? "active" : "disabled"}</strong>
+        {" · "}Email: <strong className={data.user.email_verified ? "" : "text-warning"}>{data.user.email_verified ? "confirmed" : "not confirmed"}</strong>
+      </span>
+      {me?.id !== data.user.id && (
+        <Button size="sm" variant={data.user.is_active ? "outline" : "default"} onClick={toggleActive} disabled={saving}>
+          {data.user.is_active ? "Disable account" : "Re-enable account"}
+        </Button>
+      )}
+    </div>
     <div className="grid gap-5 md:grid-cols-2">
       <div>
         <h4 className="mb-2 text-sm font-semibold">What they've created (all time)</h4>
@@ -175,6 +139,7 @@ function UserDetail({ id, days }: { id: string; days: number }) {
         </div>
       </div>
     </div>
+    </div>
   );
 }
 
@@ -184,6 +149,8 @@ type SortKey = "last_active_at" | "created_at" | "active_days" | "actions" | "to
 
 export function AdminPage() {
   const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "security" ? "security" : "usage";
   const [days, setDays] = useState<number>(30);
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [users, setUsers] = useState<AdminUserRow[] | null>(null);
@@ -202,7 +169,7 @@ export function AdminPage() {
       .catch((e) => setError(String(e.message ?? e)));
   }, [days]);
 
-  useEffect(() => { if (user?.is_admin) load(); }, [load, user?.is_admin]);
+  useEffect(() => { if (user?.is_admin && tab === "usage") load(); }, [load, user?.is_admin, tab]);
 
   const rows = useMemo(() => {
     if (!users) return [];
@@ -232,8 +199,37 @@ export function AdminPage() {
     </th>
   );
 
+  const tabs = (
+    <div role="tablist" aria-label="Admin sections" className="flex gap-1 border-b">
+      {([["usage", "Usage", BarChart3], ["security", "Security", Shield]] as const).map(([key, text, Icon]) => (
+        <button
+          key={key}
+          role="tab"
+          aria-selected={tab === key}
+          onClick={() => setParams(key === "usage" ? {} : { tab: key }, { replace: true })}
+          className={cn(
+            "-mb-px inline-flex min-h-[40px] items-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors",
+            tab === key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <Icon className="h-4 w-4" aria-hidden /> {text}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (tab === "security") {
+    return (
+      <div className="mx-auto max-w-6xl space-y-4">
+        {tabs}
+        <SecurityPanel />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-6xl space-y-4">
+      {tabs}
       {/* Range selector */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Usage across all accounts. Counts only, no user content is shown.</p>
@@ -428,6 +424,8 @@ export function AdminPage() {
                                 <span className="block truncate font-medium">
                                   {r.display_name || r.email.split("@")[0]}
                                   {r.is_admin && <span className="ml-1.5 rounded bg-primary-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase text-primary">admin</span>}
+                                  {!r.is_active && <span className="ml-1.5 rounded bg-danger-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase text-danger">disabled</span>}
+                                  {r.is_active && !r.email_verified && <span className="ml-1.5 rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase text-warning">unconfirmed</span>}
                                 </span>
                                 <span className="block truncate text-xs text-muted-foreground">{r.email} · {r.provider}</span>
                               </span>
@@ -443,7 +441,7 @@ export function AdminPage() {
                         {isOpen && (
                           <tr className="border-b bg-sunken/30">
                             <td colSpan={7} className="px-4 py-4">
-                              <UserDetail id={r.id} days={days} />
+                              <UserDetail id={r.id} days={days} onChanged={() => adminApi.users(days).then(setUsers).catch(() => {})} />
                             </td>
                           </tr>
                         )}
