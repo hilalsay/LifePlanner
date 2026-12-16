@@ -6,7 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
-from app.routers import planning, habits, tracking, ai, auth, admin, account
+from app.routers import planning, habits, tracking, ai, auth, admin, account, calendar_import
 from app.services.activity_service import track
 from app.services import security_log
 from app.security import allowed_origins, assert_production_config, check_body_size, check_origin, check_rate_limit
@@ -71,6 +71,7 @@ app.include_router(tracking.router, prefix="/api/v1")
 app.include_router(ai.router, prefix="/api/v1")
 app.include_router(admin.router, prefix="/api/v1")
 app.include_router(account.router, prefix="/api/v1")
+app.include_router(calendar_import.router, prefix="/api/v1")
 
 app.mount("/api/v1/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 

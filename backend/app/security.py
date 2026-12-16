@@ -24,6 +24,7 @@ _LIMITS: list[tuple[str, str, int, int]] = [
     ("POST", "/api/v1/auth/me/avatar", 10, 3600),
     ("POST", "/api/v1/account/delete", 5, 3600),
     ("GET", "/api/v1/account/export", 10, 3600),
+    ("POST", "/api/v1/planning/calendar-imports", 60, 3600),
     ("POST", "/api/v1/ai/chat", 30, 300),
     ("POST", "/api/v1/ai/weekly-review", 10, 3600),
     ("POST", "/api/v1/ai/parse-task", 60, 300),

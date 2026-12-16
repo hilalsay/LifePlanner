@@ -6,6 +6,7 @@ from app.models.user import User
 from app.models.chat import Conversation, ChatMessage
 from app.models.activity import UserActivity
 from app.models.security import SecurityEvent
+from app.models.calendar_import import CalendarImport, CalendarImportItem
 
 __all__ = [
     "Base",
@@ -27,4 +28,6 @@ __all__ = [
     "ChatMessage",
     "UserActivity",
     "SecurityEvent",
+    "CalendarImport",
+    "CalendarImportItem",
 ]

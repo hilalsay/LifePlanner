@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_current_user_id
 from app.models.activity import UserActivity
+from app.models.calendar_import import CalendarImport, CalendarImportItem
 from app.models.chat import ChatMessage, Conversation
 from app.models.habits import Habit, HabitEntry
 from app.models.planning import DailyTask, LifeArea, MonthlyFocus, PlanningNote, WeeklyPriority, YearlyGoal
@@ -29,6 +30,8 @@ _USER_TABLES = [
     ("conversations", Conversation),
     ("habit_entries", HabitEntry),
     ("habits", Habit),
+    ("calendar_import_items", CalendarImportItem),
+    ("calendar_imports", CalendarImport),
     ("daily_tasks", DailyTask),
     ("weekly_priorities", WeeklyPriority),
     ("monthly_focuses", MonthlyFocus),

@@ -180,6 +180,20 @@ export const trackingApi = {
 
 // ── AI ────────────────────────────────────────────────────────────────────────
 
+/** Tasks from a calendar file: the file is read in the browser (lib/icsImport.ts), only these fields are sent. */
+export interface CalendarImportItem { key: string; title: string; date: string; time?: string; minutes?: number }
+export interface CalendarImportInfo { id: string; created_at: string; count: number }
+
+export const calendarImportApi = {
+  check: (keys: string[]) =>
+    request<{ known: string[] }>("/planning/calendar-imports/check", { method: "POST", body: JSON.stringify({ keys }) }),
+  create: (items: CalendarImportItem[]) =>
+    request<{ added: number; skipped: number }>("/planning/calendar-imports", { method: "POST", body: JSON.stringify({ items }) }),
+  last: () => request<CalendarImportInfo | null>("/planning/calendar-imports/last"),
+  undo: (id: string) =>
+    request<{ removed: number; kept: number }>(`/planning/calendar-imports/${id}`, { method: "DELETE" }),
+};
+
 export const accountApi = {
   exportUrl: `${BASE}/account/export`,
   deleteAccount: (confirmEmail: string) =>

@@ -3,6 +3,7 @@ import { Moon, Sun, Languages, Check, LogOut, User as UserIcon, Loader2, Upload,
 import { accountApi } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { CalendarImportCard } from "@/components/settings/CalendarImportCard";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useI18n } from "@/contexts/LanguageContext";
 import { usePreferences } from "@/contexts/PreferencesContext";
@@ -231,6 +232,8 @@ export function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      <CalendarImportCard />
 
       {/* Assistant */}
       <Card>
