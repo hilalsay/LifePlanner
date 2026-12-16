@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight, BookOpen, Calendar, CalendarDays, CalendarRange, Check, Clock, Flag,
-  Flame, Github, HeartPulse, Loader2, Sparkles, Target,
+  Flame, Github, HeartPulse, Sparkles, Target,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -161,14 +161,8 @@ export function LandingPage() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  if (isLoading) {
-    return (
-      <div role="status" className="flex h-screen items-center justify-center bg-background">
-        <Loader2 className="h-7 w-7 animate-spin text-primary" aria-hidden />
-        <span className="sr-only">Loading</span>
-      </div>
-    );
-  }
+  // While the session check runs, show the page itself (it is also prerendered into index.html,
+  // so a spinner here would make the page flash). Signed-in people are redirected once it finishes.
   if (user) return null;
 
   return (

@@ -30,7 +30,7 @@ interface AuthContextValue {
   uploadAvatar: (file: File) => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextValue | null>(null);
+export const AuthContext = createContext<AuthContextValue | null>(null);
 
 const BASE = "/api/v1";
 

@@ -28,6 +28,7 @@ dist/
 dev-dist/
 dist-old/
 dist-new/
+dist-ssr/
 .vite/
 
 # Editor
