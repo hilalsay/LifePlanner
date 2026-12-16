@@ -178,7 +178,7 @@ export function LandingPage() {
         "sticky top-0 z-50 border-b transition-colors duration-200",
         scrolled ? "border-border bg-background/90 backdrop-blur" : "border-transparent",
       )}>
-        <div className={cn(container, "flex h-16 items-center gap-8")}>
+        <div className={cn(container, "flex h-16 items-center gap-4 md:gap-8")}>
           <a href="/" className="flex shrink-0 items-center gap-2.5">
             <img src="/android-chrome-192x192.png" alt="" className="h-7 w-7 rounded-lg dark:invert" />
             <span className="font-display text-lg font-semibold">Life Planner</span>
@@ -192,7 +192,7 @@ export function LandingPage() {
           <div className="ml-auto flex items-center gap-2">
             <Button asChild variant="ghost" size="sm"><Link to="/login">Log in</Link></Button>
             <Button asChild size="sm" className="rounded-full px-4">
-              <Link to="/register">Get started <ArrowRight className="h-4 w-4" aria-hidden /></Link>
+              <Link to="/register">Get started <ArrowRight className="hidden h-4 w-4 sm:block" aria-hidden /></Link>
             </Button>
           </div>
         </div>
@@ -203,14 +203,9 @@ export function LandingPage() {
         <section className="relative overflow-hidden">
           <div className={cn(container, "grid items-center gap-12 py-14 md:py-20 lg:grid-cols-[1.1fr_1fr] lg:gap-16")}>
             <div>
-              <p className="mb-6 inline-flex items-center gap-2 rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden />
-                Plan · Track · Reflect, with an AI companion
-              </p>
-              <h1 className="font-display text-[44px] font-semibold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
-                Plan everything.
-                <br />
-                <span className="italic text-primary">Act on what matters.</span>
+              <h1 className="text-balance font-display text-[44px] font-semibold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
+                <span className="block">Plan everything.</span>
+                <span className="block text-primary">Act on what&nbsp;matters.</span>
               </h1>
               <p className="mt-6 max-w-lg text-lg leading-relaxed text-muted-foreground">
                 Life Planner connects your biggest goals to today's task list. Habits, mood and reading live in the same place,
@@ -228,7 +223,6 @@ export function LandingPage() {
             </div>
 
             <div className="relative mx-auto w-full max-w-sm lg:max-w-md">
-              <div aria-hidden className="absolute -inset-8 -z-10 rounded-[40px] bg-primary-soft/70 blur-2xl" />
               <TodayMockup />
               <div className="-mt-6 ml-auto w-[85%] translate-x-2 sm:translate-x-6">
                 <AizenNote />
@@ -329,7 +323,7 @@ export function LandingPage() {
         {/* ── CTA ── */}
         <section className={cn(container, "pb-16 md:pb-24")}>
           <div className="rounded-3xl bg-primary px-6 py-14 text-center text-primary-foreground md:py-16">
-            <h2 className="font-display text-4xl font-semibold leading-tight md:text-5xl">Start planning today.</h2>
+            <h2 className="text-balance font-display text-4xl font-semibold leading-tight md:text-5xl">Start planning today.</h2>
             <p className="mx-auto mt-3 max-w-md text-lg opacity-85">Your goals deserve a system you'll actually open every morning.</p>
             <Button asChild size="lg" variant="secondary" className="mt-8 rounded-full">
               <Link to="/register">Create your free account <ArrowRight className="h-4 w-4" aria-hidden /></Link>

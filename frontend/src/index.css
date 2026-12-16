@@ -32,7 +32,7 @@
     /* Semantic */
     --success: 152 52% 30%;
     --success-soft: 145 40% 93%;
-    --warning: 30 85% 36%;
+    --warning: 30 85% 33%;        /* 5.0:1 on warning-soft */
     --warning-soft: 38 90% 92%;
     --destructive: 2 64% 45%;
     --destructive-soft: 4 80% 95%;

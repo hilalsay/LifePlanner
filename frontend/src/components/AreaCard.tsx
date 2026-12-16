@@ -109,7 +109,7 @@ export function AreaCard({ area, goals, selected, onSelect, onUpdate, onDelete }
                     className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                   />
                   {AREA_COLORS.some((c) => c.toLowerCase() === color.toLowerCase()) && (
-                    <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[10px] text-muted-foreground">+</span>
+                    <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[11px] text-muted-foreground">+</span>
                   )}
                 </label>
               </div>
@@ -168,7 +168,7 @@ export function AreaCard({ area, goals, selected, onSelect, onUpdate, onDelete }
               {area.name}
             </h3>
             {inactive && (
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0">{t("area.inactive")}</Badge>
+              <Badge variant="outline" className="text-[11px] px-1.5 py-0">{t("area.inactive")}</Badge>
             )}
             <button aria-label={t("nav.settings")}
               onClick={(e) => { e.stopPropagation(); setEditing(true); }}

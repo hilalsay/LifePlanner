@@ -455,7 +455,7 @@ export function WeekView() {
               <button
                 type="button"
                 onClick={() => setShowDlPicker(true)}
-                className="flex items-center gap-1 pl-1 text-xs text-muted-foreground/40 hover:text-muted-foreground transition-colors"
+                className="flex items-center gap-1 pl-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 <Clock className="h-3 w-3" />
                 {t("common.dueBy")}

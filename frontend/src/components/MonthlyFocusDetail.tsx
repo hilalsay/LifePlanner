@@ -150,11 +150,11 @@ export function MonthlyFocusDetail({ focus, onUpdate, onDelete }: Props) {
           {focus.description ? (
             <p className="whitespace-pre-wrap text-xs text-muted-foreground">{focus.description}</p>
           ) : (
-            <p className="text-xs italic text-muted-foreground/60">{t("focusDetail.noDetailPlan")}</p>
+            <p className="text-xs italic text-muted-foreground">{t("focusDetail.noDetailPlan")}</p>
           )}
           <button
             onClick={() => { setTitle(focus.title); setDescription(focus.description ?? ""); setEditing(true); }}
-            className="mt-1 flex items-center gap-1 text-xs text-muted-foreground/50 transition-colors hover:text-foreground"
+            className="mt-1 flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
             <Pencil className="h-3 w-3" /> {t("focusDetail.editPlan")}
           </button>
@@ -185,7 +185,7 @@ export function MonthlyFocusDetail({ focus, onUpdate, onDelete }: Props) {
             <span className={`flex-1 text-xs ${p.is_completed ? "line-through text-muted-foreground" : ""}`}>
               {p.title}
             </span>
-            <span className="shrink-0 text-[10px] text-muted-foreground">{t("focusDetail.weekShort", { n: p.week_number })}</span>
+            <span className="shrink-0 text-[11px] text-muted-foreground">{t("focusDetail.weekShort", { n: p.week_number })}</span>
             <button aria-label={t("common.delete")}
               onClick={() => deleteTask(p.id)}
               className="row-action shrink-0 text-muted-foreground hover:text-danger"

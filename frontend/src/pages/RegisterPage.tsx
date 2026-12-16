@@ -52,7 +52,7 @@ export function RegisterPage() {
             <img src="/android-chrome-192x192.png" alt="" className="h-6 w-6 rounded" />
             <span className="text-xl font-bold tracking-tight">Life Planner</span>
           </div>
-          <CardTitle className="text-center text-2xl">{t("auth.createAccount")}</CardTitle>
+          <CardTitle as="h1" className="text-center text-2xl">{t("auth.createAccount")}</CardTitle>
           <p className="text-center text-sm text-muted-foreground">
             {t("auth.createSubtitle")}
           </p>

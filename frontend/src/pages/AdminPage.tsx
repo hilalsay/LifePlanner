@@ -91,7 +91,7 @@ function UserDetail({ id, days, onChanged }: { id: string; days: number; onChang
     </div>
     <div className="grid gap-5 md:grid-cols-2">
       <div>
-        <h4 className="mb-2 text-sm font-semibold">What they've created (all time)</h4>
+        <h3 className="mb-2 text-sm font-semibold">What they've created (all time)</h3>
         {data.content.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing yet.</p>
         ) : (
@@ -112,11 +112,11 @@ function UserDetail({ id, days, onChanged }: { id: string; days: number; onChang
       </div>
       <div className="space-y-4">
         <div>
-          <h4 className="mb-2 text-sm font-semibold">Daily activity (last {days} days)</h4>
+          <h3 className="mb-2 text-sm font-semibold">Daily activity (last {days} days)</h3>
           <Columns data={data.series.map((s) => ({ day: s.day, value: s.views + s.actions }))} unit="requests" height={80} />
         </div>
         <div>
-          <h4 className="mb-2 text-sm font-semibold">Features used (last {days} days)</h4>
+          <h3 className="mb-2 text-sm font-semibold">Features used (last {days} days)</h3>
           {data.features.length === 0 ? (
             <p className="text-sm text-muted-foreground">No tracked activity in this period.</p>
           ) : (
@@ -423,9 +423,9 @@ export function AdminPage() {
                               <span className="min-w-0">
                                 <span className="block truncate font-medium">
                                   {r.display_name || r.email.split("@")[0]}
-                                  {r.is_admin && <span className="ml-1.5 rounded bg-primary-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase text-primary">admin</span>}
-                                  {!r.is_active && <span className="ml-1.5 rounded bg-danger-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase text-danger">disabled</span>}
-                                  {r.is_active && !r.email_verified && <span className="ml-1.5 rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase text-warning">unconfirmed</span>}
+                                  {r.is_admin && <span className="ml-1.5 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-semibold uppercase text-primary">admin</span>}
+                                  {!r.is_active && <span className="ml-1.5 rounded bg-danger-soft px-1.5 py-0.5 text-[11px] font-semibold uppercase text-danger">disabled</span>}
+                                  {r.is_active && !r.email_verified && <span className="ml-1.5 rounded bg-warning-soft px-1.5 py-0.5 text-[11px] font-semibold uppercase text-warning">unconfirmed</span>}
                                 </span>
                                 <span className="block truncate text-xs text-muted-foreground">{r.email} · {r.provider}</span>
                               </span>
