@@ -423,9 +423,9 @@ export function AdminPage() {
                               <span className="min-w-0">
                                 <span className="block truncate font-medium">
                                   {r.display_name || r.email.split("@")[0]}
-                                  {r.is_admin && <span className="ml-1.5 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-semibold uppercase text-primary">admin</span>}
-                                  {!r.is_active && <span className="ml-1.5 rounded bg-danger-soft px-1.5 py-0.5 text-[11px] font-semibold uppercase text-danger">disabled</span>}
-                                  {r.is_active && !r.email_verified && <span className="ml-1.5 rounded bg-warning-soft px-1.5 py-0.5 text-[11px] font-semibold uppercase text-warning">unconfirmed</span>}
+                                  {r.is_admin && <span className="ml-1.5 rounded bg-primary-soft px-2 py-0.5 text-[11px] font-semibold uppercase text-primary">admin</span>}
+                                  {!r.is_active && <span className="ml-1.5 rounded bg-danger-soft px-2 py-0.5 text-[11px] font-semibold uppercase text-danger">disabled</span>}
+                                  {r.is_active && !r.email_verified && <span className="ml-1.5 rounded bg-warning-soft px-2 py-0.5 text-[11px] font-semibold uppercase text-warning">unconfirmed</span>}
                                 </span>
                                 <span className="block truncate text-xs text-muted-foreground">{r.email} · {r.provider}</span>
                               </span>

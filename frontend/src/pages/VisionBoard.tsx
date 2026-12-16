@@ -209,11 +209,11 @@ export function VisionBoard() {
               </div>
             </div>
           </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="divide-y">
             {visibleGoals.map((g) => {
               const area = areas.find((a) => a.id === g.life_area_id);
               return (
-                <div key={g.id} className="group flex items-center gap-3 rounded-lg border px-3 py-2">
+                <div key={g.id} className="group flex items-center gap-3 py-2">
                   <button
                     type="button"
                     role="checkbox"
@@ -314,7 +314,7 @@ export function VisionBoard() {
               );
             })}
 
-            <div className="flex flex-wrap gap-2 pt-2">
+            <div className="flex flex-wrap gap-2 pt-3">
               <input
                 type="text"
                 aria-label={t("vision.addGoalPlaceholder")}

@@ -76,7 +76,7 @@ export function AreaCard({ area, goals, selected, onSelect, onUpdate, onDelete }
 
             {/* Color picker */}
             <div>
-              <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t("area.color")}</p>
+              <p className="mb-1.5 text-xs font-medium text-muted-foreground">{t("area.color")}</p>
               <div className="flex flex-wrap items-center gap-1.5">
                 {AREA_COLORS.map((c) => (
                   <button

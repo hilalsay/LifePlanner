@@ -259,7 +259,7 @@ export function MonthCalendar({ month }: { month: Date }) {
 
                 {/* tasks */}
                 <section>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <p className="mb-2 text-sm font-semibold text-foreground">
                     {t("day.tasks")}
                     {selectedTasks.length > 0 && (
                       <span className="ml-2 font-normal normal-case">
@@ -293,7 +293,7 @@ export function MonthCalendar({ month }: { month: Date }) {
 
                 {/* mood */}
                 <section>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("tracking.mood")}</p>
+                  <p className="mb-2 text-sm font-semibold text-foreground">{t("tracking.mood")}</p>
                   {!selectedMood ? (
                     <p className="text-sm text-muted-foreground">{t("overview.noMood")}</p>
                   ) : (
@@ -315,38 +315,38 @@ export function MonthCalendar({ month }: { month: Date }) {
 
                 {/* health */}
                 <section>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("tracking.tabHealth")}</p>
+                  <p className="mb-2 text-sm font-semibold text-foreground">{t("tracking.tabHealth")}</p>
                   {!selectedHealth ? (
                     <p className="text-sm text-muted-foreground">{t("overview.noHealth")}</p>
                   ) : (
                     <div className="space-y-2">
                       <div className="grid grid-cols-3 gap-2">
                         {selectedHealth.sleep_hours != null && (
-                          <div className="rounded-md border px-3 py-2 text-center">
+                          <div className="rounded-md bg-sunken px-3 py-2 text-center">
                             <p className="text-lg font-semibold">{selectedHealth.sleep_hours}h</p>
                             <p className="text-xs text-muted-foreground">{t("tracking.sleepShort")}</p>
                           </div>
                         )}
                         {selectedHealth.water_glasses != null && (
-                          <div className="rounded-md border px-3 py-2 text-center">
+                          <div className="rounded-md bg-sunken px-3 py-2 text-center">
                             <p className="text-lg font-semibold">{selectedHealth.water_glasses} <span className="text-xs font-normal text-muted-foreground">{t("unit.glasses")}</span></p>
                             <p className="text-xs text-muted-foreground">{t("tracking.waterShort")}</p>
                           </div>
                         )}
                         {selectedHealth.exercise_minutes != null && (
-                          <div className="rounded-md border px-3 py-2 text-center">
+                          <div className="rounded-md bg-sunken px-3 py-2 text-center">
                             <p className="text-lg font-semibold">{selectedHealth.exercise_minutes}m</p>
                             <p className="text-xs text-muted-foreground">{t("tracking.exerciseShort")}</p>
                           </div>
                         )}
                         {selectedHealth.weight_kg != null && (
-                          <div className="rounded-md border px-3 py-2 text-center">
+                          <div className="rounded-md bg-sunken px-3 py-2 text-center">
                             <p className="text-lg font-semibold">{selectedHealth.weight_kg}kg</p>
                             <p className="text-xs text-muted-foreground">{t("tracking.weightShort")}</p>
                           </div>
                         )}
                         {selectedHealth.steps != null && (
-                          <div className="rounded-md border px-3 py-2 text-center">
+                          <div className="rounded-md bg-sunken px-3 py-2 text-center">
                             <p className="text-lg font-semibold">{selectedHealth.steps.toLocaleString()}</p>
                             <p className="text-xs text-muted-foreground">{t("tracking.steps")}</p>
                           </div>

@@ -164,7 +164,7 @@ export function MonthlyFocusDetail({ focus, onUpdate, onDelete }: Props) {
       {/* ── Linked weekly tasks ── */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("focusDetail.weeklyTasks")}</p>
+          <p className="text-sm font-semibold text-foreground">{t("focusDetail.weeklyTasks")}</p>
           {tasks.length > 0 && (
             <span className="text-xs text-muted-foreground">{t("common.doneCount", { done: doneCount, total: tasks.length })}</span>
           )}

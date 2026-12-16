@@ -40,7 +40,7 @@ interface AssistantPanelProps {
 
 const KIND_META: Record<SuggestionKind, { icon: typeof Calendar; className: string }> = {
   monthly: { icon: Calendar, className: "text-primary" },
-  weekly: { icon: CalendarRange, className: "text-sky-500" },
+  weekly: { icon: CalendarRange, className: "text-info" },
   habit: { icon: Flame, className: "text-warning" },
   task: { icon: CheckSquare, className: "text-success" },
 };
@@ -623,7 +623,7 @@ function SuggestionCard({
     <div className="flex items-start gap-3 rounded-lg border bg-background p-3">
       <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", meta.className)} />
       <div className="min-w-0 flex-1">
-        <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <div className="text-xs font-medium text-muted-foreground first-letter:uppercase">
           {actionable ? t(`kind.${suggestion.kind}`) : suggestion.kind.replace(/_/g, " ")}
           {suggestion.date && (
             <span className="ml-1.5 normal-case text-primary">
@@ -688,7 +688,7 @@ function PlanTab({ plan, extra }: { plan: Suggestion[]; extra: { tomorrow: PlanL
           const Icon = meta.icon;
           return (
             <div key={g.kind}>
-              <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
                 <Icon className={cn("h-3.5 w-3.5", meta.className)} />
                 {t(`kind.${g.kind}`)}
               </div>
@@ -707,7 +707,7 @@ function PlanTab({ plan, extra }: { plan: Suggestion[]; extra: { tomorrow: PlanL
         }),
         ...extraGroups.map((g) => (
           <div key={g.key}>
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
               <g.icon className={cn("h-3.5 w-3.5", g.className)} />
               {g.label}
             </div>
@@ -761,7 +761,7 @@ function AttachmentPicker({
             const Icon = meta.icon;
             return (
               <div key={g.kind}>
-                <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
                   <Icon className={cn("h-3.5 w-3.5", meta.className)} />
                   {t(`kind.${g.kind}`)}
                 </div>

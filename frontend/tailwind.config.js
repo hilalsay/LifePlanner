@@ -43,7 +43,7 @@ export default {
       },
       fontFamily: {
         sans: ['"Figtree"', "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        display: ['"Fraunces"', "ui-serif", "Georgia", "serif"],
+        display: ['"Newsreader"', "ui-serif", "Georgia", "serif"],
       },
       boxShadow: {
         xs: "0 1px 2px hsl(var(--shadow-color) / 0.05)",

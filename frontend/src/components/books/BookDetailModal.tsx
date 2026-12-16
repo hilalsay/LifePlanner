@@ -238,7 +238,7 @@ export function BookDetailModal({ book, onClose, onUpdated, onDeleted }: Props) 
 
           {/* Status selector */}
           <div>
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+            <p className="text-sm font-medium text-muted-foreground mb-2">
               {t("tracking.bookStatus")}
             </p>
             <div className="flex flex-wrap gap-2">

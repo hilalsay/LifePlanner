@@ -98,7 +98,7 @@ const en: Dict = {
   "assistant.cooldown": "You can send again in {n}s…",
   "assistant.dropHere": "Drop to ask about this",
   "assistant.errorReach":
-    "Sorry — I couldn't reach the assistant. Check that the backend is running and GEMINI_API_KEY is set in backend/.env.",
+    "Sorry, I couldn't reach the assistant. Please try again in a moment.",
   "assistant.noConversations": "No conversations yet.",
   "assistant.deleteConversation": "Delete conversation",
   "assistant.planEmpty": "Nothing added yet. Switch to Chat and add a suggestion.",
@@ -546,7 +546,7 @@ const tr: Dict = {
   "assistant.cooldown": "{n} sn sonra tekrar gönderebilirsin…",
   "assistant.dropHere": "Sormak için buraya bırak",
   "assistant.errorReach":
-    "Üzgünüm — asistana ulaşamadım. Backend'in çalıştığından ve backend/.env içinde GEMINI_API_KEY'in tanımlı olduğundan emin ol.",
+    "Üzgünüm, asistana şu an ulaşamadım. Birazdan tekrar dener misin?",
   "assistant.noConversations": "Henüz sohbet yok.",
   "assistant.deleteConversation": "Sohbeti sil",
   "assistant.planEmpty": "Henüz bir şey eklenmedi. Sohbete geçip bir öneri ekle.",

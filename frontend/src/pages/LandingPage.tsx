@@ -234,18 +234,17 @@ export function LandingPage() {
         {/* ── How it fits together ── */}
         <section id="how" className="border-y bg-card py-16 md:py-20">
           <div className={container}>
-            <p className="text-sm font-semibold text-primary">How it works</p>
-            <h2 className="mt-2 max-w-xl font-display text-3xl font-semibold leading-tight md:text-4xl">
+            <h2 className="max-w-xl font-display text-3xl font-semibold leading-tight md:text-4xl">
               From the life you want to what you do today
             </h2>
             <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {LADDER.map(({ Icon, label, text }, i) => (
                 <li key={label} className="relative rounded-xl border bg-background p-5">
                   <span className="absolute right-4 top-4 font-display text-3xl font-semibold text-muted-foreground/25">{i + 1}</span>
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-soft text-primary">
-                    <Icon className="h-5 w-5" aria-hidden />
-                  </span>
-                  <h3 className="mt-4 font-semibold">{label}</h3>
+                  <h3 className="flex items-center gap-2 font-semibold">
+                    <Icon className="h-5 w-5 text-primary" aria-hidden />
+                    {label}
+                  </h3>
                   <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{text}</p>
                 </li>
               ))}
@@ -256,8 +255,7 @@ export function LandingPage() {
         {/* ── Features ── */}
         <section id="features" className="py-16 md:py-24">
           <div className={container}>
-            <p className="text-sm font-semibold text-primary">Features</p>
-            <h2 className="mt-2 max-w-xl font-display text-3xl font-semibold leading-tight md:text-4xl">
+            <h2 className="max-w-xl font-display text-3xl font-semibold leading-tight md:text-4xl">
               Small daily rituals, one calm place
             </h2>
             <div className="mt-10 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
@@ -276,8 +274,7 @@ export function LandingPage() {
         <section id="aizen" className="border-y bg-sunken py-16 md:py-24">
           <div className={cn(container, "grid items-center gap-12 lg:grid-cols-2 lg:gap-16")}>
             <div>
-              <p className="text-sm font-semibold text-primary">Your AI companion</p>
-              <h2 className="mt-2 font-display text-3xl font-semibold leading-tight md:text-4xl">Meet AIzen</h2>
+              <h2 className="font-display text-3xl font-semibold leading-tight md:text-4xl">Meet AIzen</h2>
               <p className="mt-4 max-w-lg text-lg leading-relaxed text-muted-foreground">
                 AIzen knows your tasks, goals, habits and history. Ask it to review your week, suggest priorities, or think
                 a decision through, and it answers from <em className="font-display text-foreground">your actual plan</em>, not generic advice.
@@ -305,10 +302,7 @@ export function LandingPage() {
         {/* ── Open source ── */}
         <section id="open-source" className="py-16 md:py-20">
           <div className={cn(container, "max-w-xl text-center")}>
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border bg-card">
-              <Github className="h-5 w-5" aria-hidden />
-            </span>
-            <h2 className="mt-5 font-display text-3xl font-semibold">Free and open source</h2>
+            <h2 className="font-display text-3xl font-semibold">Free and open source</h2>
             <p className="mt-3 leading-relaxed text-muted-foreground">
               Life Planner is free to use and the code is on GitHub. Host it yourself, fork it, or contribute a feature.
             </p>

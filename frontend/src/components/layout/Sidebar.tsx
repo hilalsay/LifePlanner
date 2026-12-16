@@ -28,7 +28,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-4">
         {NAV_GROUPS.map((group) => (
           <div key={group.key} className="mt-4 first:mt-2">
-            <p className="px-3 pb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">
               {t(group.key)}
             </p>
             <ul className="space-y-0.5">

@@ -142,7 +142,7 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
 
           {/* Title */}
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("goalDetail.titleLabel")}</label>
+            <label className="text-sm font-medium text-muted-foreground">{t("goalDetail.titleLabel")}</label>
             <input
               type="text"
               value={title}
@@ -153,7 +153,7 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
 
           {/* Description */}
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("goalDetail.notes")}</label>
+            <label className="text-sm font-medium text-muted-foreground">{t("goalDetail.notes")}</label>
             <textarea
               value={description}
               onChange={(e) => { setDescription(e.target.value); mark(); }}
@@ -166,7 +166,7 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
           {/* Progress */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1">
+              <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
                 <TrendingUp className="h-3 w-3" /> {t("goalDetail.progress")}
               </label>
               <span className="text-sm font-bold tabular-nums">{progressRounded}%</span>
@@ -191,7 +191,7 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
           {/* Status & Target Date */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("goalDetail.status")}</label>
+              <label className="text-sm font-medium text-muted-foreground">{t("goalDetail.status")}</label>
               <select
                 value={status}
                 onChange={(e) => { setStatus(e.target.value); mark(); }}
@@ -205,7 +205,7 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1">
+              <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
                 <Calendar className="h-3 w-3" /> {t("goalDetail.targetDate")}
               </label>
               <input
@@ -219,7 +219,7 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
 
           {/* Life Area */}
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("goalDetail.lifeArea")}</label>
+            <label className="text-sm font-medium text-muted-foreground">{t("goalDetail.lifeArea")}</label>
             <select
               value={areaId}
               onChange={(e) => { setAreaId(e.target.value); mark(); }}
@@ -258,11 +258,11 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
             {focuses.length === 0 ? (
               <p className="text-xs text-muted-foreground italic">{t("goalDetail.noMilestones")}</p>
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y">
                 {focuses.map((f) => (
                   <div
                     key={f.id}
-                    className="group flex items-center gap-2 rounded-md border px-3 py-2.5"
+                    className="group flex items-center gap-2 py-2.5"
                   >
                     <Badge variant="outline" className="text-xs shrink-0 font-medium">
                       {MONTHS[f.month - 1]} {f.year !== goal.year ? f.year : ""}
