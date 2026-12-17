@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { planningApi, trackingApi, type DailyTask, type MoodEntry, type HealthEntry } from "@/lib/api";
 import { toDateString } from "@/lib/utils";
+import { useAuth } from "@/contexts/AuthContext";
 import { useI18n } from "@/contexts/LanguageContext";
 import { dateLocale } from "@/lib/dateLocale";
 import { levelFor, ENERGY_LEVELS } from "@/lib/mood";
@@ -100,6 +101,8 @@ function buildCells(month: Date): Cell[] {
 export function MonthCalendar({ month }: { month: Date }) {
   const { t, lang } = useI18n();
   const locale = dateLocale(lang);
+  // Mood and health only with the explicit consent; the server refuses them without it.
+  const health = !!useAuth().user?.health_consent;
   const [moodMap, setMoodMap] = useState<Record<string, MoodEntry>>({});
   const [taskCounts, setTaskCounts] = useState<Record<string, { open: number; done: number }>>({});
 
@@ -118,7 +121,8 @@ export function MonthCalendar({ month }: { month: Date }) {
     const daysInMonth = getDaysInMonth(month);
     const from = `${year}-${pad(monthNum)}-01`;
     const to = `${year}-${pad(monthNum)}-${pad(daysInMonth)}`;
-    trackingApi.getMood(from, to).then((entries) => {
+    if (!health) setMoodMap({});
+    else trackingApi.getMood(from, to).then((entries) => {
       const map: Record<string, MoodEntry> = {};
       entries.forEach((e) => { map[e.entry_date] = e; });
       setMoodMap(map);
@@ -131,7 +135,7 @@ export function MonthCalendar({ month }: { month: Date }) {
       });
       setTaskCounts(counts);
     }).catch(console.error);
-  }, [year, monthNum]);
+  }, [year, monthNum, health]);
 
   // fetch detail for a day
   const loadDay = async (dateStr: string) => {
@@ -139,8 +143,8 @@ export function MonthCalendar({ month }: { month: Date }) {
     try {
       const [tasks, moods, healths] = await Promise.all([
         planningApi.getDailyTasks(dateStr),
-        trackingApi.getMood(dateStr, dateStr),
-        trackingApi.getHealth(dateStr, dateStr),
+        health ? trackingApi.getMood(dateStr, dateStr) : [],
+        health ? trackingApi.getHealth(dateStr, dateStr) : [],
       ]);
       setSelectedTasks(tasks);
       setSelectedMood(moods[0] ?? null);
@@ -224,13 +228,13 @@ export function MonthCalendar({ month }: { month: Date }) {
 
       {/* mood color legend */}
       <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-        <span>{t("overview.moodLow")}</span>
+        {health && <><span>{t("overview.moodLow")}</span>
         <div className="flex overflow-hidden rounded-full">
           {Array.from({ length: 10 }, (_, i) => (
             <span key={i} className={`h-3 w-4 ${MOOD_BG[i + 1]}`} />
           ))}
         </div>
-        <span>{t("overview.moodHigh")}</span>
+        <span>{t("overview.moodHigh")}</span></>}
         <span className="ml-3 inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-primary" />{t("month.hasTasks")}</span>
       </div>
 
@@ -293,7 +297,8 @@ export function MonthCalendar({ month }: { month: Date }) {
                   )}
                 </section>
 
-                {/* mood */}
+                {/* mood and health */}
+                {health && <>
                 <section>
                   <p className="mb-2 text-sm font-semibold text-foreground">{t("tracking.mood")}</p>
                   {!selectedMood ? (
@@ -360,6 +365,7 @@ export function MonthCalendar({ month }: { month: Date }) {
                     </div>
                   )}
                 </section>
+                </>}
 
               </div>
             )}

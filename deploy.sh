@@ -22,6 +22,26 @@ info() { echo -e "${CYAN}[→]${NC} $*"; }
 
 cd "$PROJECT_DIR"
 
+# 0. Copy of the database first; no copy, no deploy. Copies older than 30 days go
+#    (the privacy notice says so: frontend/src/lib/legal).
+info "Backing up the database..."
+BACKUP_DIR="${BACKUP_DIR:-$HOME/backups}"
+BACKUP="$BACKUP_DIR/lifeplanner-db-$(date +%Y%m%d-%H%M%S).dump"
+mkdir -p "$BACKUP_DIR"
+# The password goes through the environment, not the command line, where other users could read it.
+read -r PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE < <(cd "$BACKEND_DIR" && venv/bin/python -c '
+from sqlalchemy import make_url
+from app.config import settings
+u = make_url(settings.database_url)
+print(u.host or "localhost", u.port or 5432, u.username, u.password, u.database)')
+export PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE
+( umask 077; pg_dump -Fc -f "$BACKUP" )
+unset PGPASSWORD
+BACKUP_CONTENT="$(pg_restore -l "$BACKUP")"
+[[ "$BACKUP_CONTENT" == *"TABLE DATA public users"* ]] || { echo "The backup is empty, stopping." >&2; exit 1; }
+find "$BACKUP_DIR" -maxdepth 1 -type f -name 'lifeplanner-db-*' -mtime +30 -delete
+log "Database saved to $BACKUP."
+
 # 1. Pull latest main (fast-forward only; aborts on local divergence)
 info "Pulling latest main..."
 git pull --ff-only origin main

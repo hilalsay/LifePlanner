@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Minus, Plus, Check } from "lucide-react";
+import { HealthConsentDialog } from "@/components/privacy/HealthConsentDialog";
+import { HealthPrivacy } from "@/components/privacy/HealthPrivacy";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { inputClass } from "@/components/ui/input";
 import { trackingApi, type HealthEntry, type MoodEntry } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import { useI18n } from "@/contexts/LanguageContext";
 import { cn } from "@/lib/utils";
 import { MOOD_LEVELS, ENERGY_LEVELS, levelFor, type Level } from "@/lib/mood";
@@ -11,8 +15,41 @@ const nearest = (s?: number) => levelFor(s)?.score;
 
 type HealthField = "sleep_hours" | "water_glasses" | "exercise_minutes" | "steps" | "weight_kg";
 
-/** One card replaces the old Tracking page's Mood + Health tabs. Saves as you tap. */
+/** Mood and health, once the user agreed to it; until then a short offer that can be turned down for good. */
 export function CheckInCard({ dateStr }: { dateStr: string }) {
+  const { user } = useAuth();
+  const { t } = useI18n();
+  const [hidden, setHidden] = useState(() => localStorage.getItem("pref.hideHealth") === "1");
+  const [asking, setAsking] = useState(false);
+  if (user?.health_consent) return <CheckIn dateStr={dateStr} />;
+  if (user?.has_health_data) {
+    return (
+      <Card className="space-y-3 p-4">
+        <h2 className="text-sm font-semibold">{t("today.checkIn")}</h2>
+        <HealthPrivacy />
+      </Card>
+    );
+  }
+  if (hidden) return null;
+  const refuse = () => {
+    localStorage.setItem("pref.hideHealth", "1");
+    setHidden(true);
+  };
+  return (
+    <Card className="space-y-3 p-4">
+      <h2 className="text-sm font-semibold">{t("today.checkIn")}</h2>
+      <p className="text-sm text-muted-foreground">{t("health.offer")}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={() => setAsking(true)}>{t("health.open")}</Button>
+        <Button variant="outline" size="sm" onClick={refuse}>{t("health.refuse")}</Button>
+      </div>
+      {asking && <HealthConsentDialog onClose={() => setAsking(false)} onRefuse={refuse} />}
+    </Card>
+  );
+}
+
+/** One card replaces the old Tracking page's Mood + Health tabs. Saves as you tap. */
+function CheckIn({ dateStr }: { dateStr: string }) {
   const { t } = useI18n();
   const [mood, setMood] = useState<number | undefined>();
   const [energy, setEnergy] = useState<number | undefined>();

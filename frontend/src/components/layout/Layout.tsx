@@ -6,6 +6,7 @@ import { MobileDrawer } from "./MobileDrawer";
 import { BottomNav } from "./BottomNav";
 import { TopBar } from "./TopBar";
 import { AssistantPanel } from "@/components/chat/AssistantPanel";
+import { NoticeDialog } from "@/components/privacy/NoticeDialog";
 import { PageLoader } from "@/components/PageLoader";
 import { useI18n } from "@/contexts/LanguageContext";
 import { preloadPages } from "@/lib/lazyPages";
@@ -69,6 +70,7 @@ export function Layout() {
         <BottomNav />
       </div>
       <AssistantPanel open={assistantOpen} onClose={() => setAssistantOpen(false)} />
+      <NoticeDialog />
     </div>
   );
 }

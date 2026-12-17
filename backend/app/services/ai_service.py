@@ -3,12 +3,9 @@ from typing import Optional
 from app.config import settings
 
 
-def get_gemini_model():
-    if not settings.gemini_api_key:
-        return None
-    import google.generativeai as genai
-    genai.configure(api_key=settings.gemini_api_key)
-    return genai.GenerativeModel("gemini-2.5-flash-lite")
+def available() -> bool:
+    """AI features need an Ollama server; AI_PROVIDER=off switches them off for everybody."""
+    return settings.ai_provider.lower() == "ollama" and bool(settings.ollama_base_url)
 
 
 async def _ollama_generate(system: Optional[str], prompt: str) -> Optional[str]:
@@ -36,32 +33,7 @@ async def _ollama_generate(system: Optional[str], prompt: str) -> Optional[str]:
         return None
 
 
-async def _gemini_generate(system: Optional[str], prompt: str) -> Optional[str]:
-    """Plain-text generation via Gemini. None on failure / missing key."""
-    if not settings.gemini_api_key:
-        return None
-    import google.generativeai as genai
-
-    genai.configure(api_key=settings.gemini_api_key)
-    model = genai.GenerativeModel("gemini-2.5-flash-lite", system_instruction=system or None)
-    try:
-        response = await model.generate_content_async(prompt)
-        return (response.text or "").strip() or None
-    except Exception:
-        return None
-
-
-async def _generate_text(system: Optional[str], prompt: str) -> Optional[str]:
-    """Provider-aware plain-text generation (mirrors the chat provider dispatch)."""
-    provider = (settings.ai_provider or "gemini").lower()
-    if provider == "ollama" and settings.ollama_base_url:
-        text = await _ollama_generate(system, prompt)
-        if text:
-            return text
-    return await _gemini_generate(system, prompt)
-
-
-async def generate_motivational_message(language: str = "en") -> str:
+async def generate_motivational_message(language: str = "en") -> Optional[str]:
     lang_name = _LANG_NAME.get(language, "English")
     system = (
         "You write short, witty, and genuinely motivational one-liners for a personal "
@@ -72,11 +44,7 @@ async def generate_motivational_message(language: str = "en") -> str:
         "for someone using their personal life planner. Be witty, warm, and specific. "
         f"No hashtags. No emojis. Write it in {lang_name}. Just the message text."
     )
-    text = await _generate_text(system, prompt)
-    if not text:
-        from app.services.motivational import get_local_message
-        return get_local_message()
-    return text
+    return await _ollama_generate(system, prompt)
 
 
 _TAG_RE = re.compile(r"\[[^\]]{0,40}\]\s*")
@@ -86,11 +54,6 @@ _PLACEHOLDER_RE = re.compile(r"\[[^\]\n]{1,60}\]")
 def _clean_title(title) -> str:
     """Drop bracketed tags like "[Test]" so the model doesn't read them as words."""
     return _TAG_RE.sub("", str(title or "")).strip(" -–:\t")
-
-
-def _level5(score):
-    """Stored 1–10 average → the 1–5 scale the app shows."""
-    return None if score is None else round(score / 2, 1)
 
 
 def _weekly_review_prompt(week_data: dict, language: str, first_name: Optional[str]) -> tuple[str, str]:
@@ -118,8 +81,6 @@ def _weekly_review_prompt(week_data: dict, language: str, first_name: Optional[s
         items = [i for i in items if i]
         return "; ".join(f'"{i}"' for i in items) if items else "none"
 
-    mood = _level5(week_data.get("avg_mood"))
-    energy = _level5(week_data.get("avg_energy"))
     prompt = f"""Here is the user's week so far (Monday through today).
 
 - Tasks completed: {week_data.get('completed_tasks', 0)} of {week_data.get('total_tasks', 0)}
@@ -127,8 +88,6 @@ def _weekly_review_prompt(week_data: dict, language: str, first_name: Optional[s
 - Still open: {_fmt(week_data.get('pending_task_titles'))}
 - Weekly priorities: {_fmt(week_data.get('priorities'))}
 - Active habits: {_fmt(week_data.get('active_habits'))} ({week_data.get('habit_completions', 0)} check-ins this week)
-- Average mood: {mood if mood is not None else 'not logged'} / 5
-- Average energy: {energy if energy is not None else 'not logged'} / 5
 
 Write 3 short paragraphs (2–3 sentences each) in {lang_name}, separated by a blank line, with no headings or lists:
 1. What went well this week.
@@ -153,81 +112,62 @@ def clean_review_text(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", out)
 
 
-REVIEW_UNAVAILABLE = "AI review unavailable — configure an AI provider (Ollama or Gemini) in backend/.env to enable this feature."
-
-
-async def generate_weekly_review(week_data: dict, language: str = "en", first_name: Optional[str] = None) -> str:
+async def generate_weekly_review(week_data: dict, language: str = "en", first_name: Optional[str] = None) -> Optional[str]:
     system, prompt = _weekly_review_prompt(week_data, language, first_name)
-    text = await _generate_text(system, prompt)
-    return clean_review_text(text) if text else REVIEW_UNAVAILABLE
+    text = await _ollama_generate(system, prompt)
+    return clean_review_text(text) if text else None
 
 
 async def stream_weekly_review(week_data: dict, language: str = "en", first_name: Optional[str] = None):
-    """Yield the review as it is generated (Ollama streams; Gemini arrives in one piece)."""
+    """Yield the review as it is generated; nothing when the model can't be reached."""
     import json as _json
     import httpx
 
     system, prompt = _weekly_review_prompt(week_data, language, first_name)
-    provider = (settings.ai_provider or "gemini").lower()
-    if provider == "ollama" and settings.ollama_base_url:
-        base = settings.ollama_base_url.rstrip("/")
-        payload = {
-            "model": settings.ollama_model,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
-            "stream": True,
-            "options": {"temperature": 0.5},
-        }
-        headers = {"Host": settings.ollama_host_header} if settings.ollama_host_header else {}
-        got_any = False
-        try:
-            async with httpx.AsyncClient(timeout=240) as client:
-                async with client.stream("POST", f"{base}/api/chat", json=payload, headers=headers) as resp:
-                    resp.raise_for_status()
-                    async for line in resp.aiter_lines():
-                        if not line.strip():
-                            continue
-                        piece = (_json.loads(line).get("message") or {}).get("content") or ""
-                        if piece:
-                            got_any = True
-                            yield piece
-            if got_any:
-                return
-        except Exception:
-            if got_any:
-                return
-    text = await _gemini_generate(system, prompt)
-    yield text or REVIEW_UNAVAILABLE
+    base = settings.ollama_base_url.rstrip("/")
+    payload = {
+        "model": settings.ollama_model,
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+        "stream": True,
+        "options": {"temperature": 0.5},
+    }
+    headers = {"Host": settings.ollama_host_header} if settings.ollama_host_header else {}
+    try:
+        async with httpx.AsyncClient(timeout=240) as client:
+            async with client.stream("POST", f"{base}/api/chat", json=payload, headers=headers) as resp:
+                resp.raise_for_status()
+                async for line in resp.aiter_lines():
+                    if not line.strip():
+                        continue
+                    piece = (_json.loads(line).get("message") or {}).get("content") or ""
+                    if piece:
+                        yield piece
+    except Exception:
+        return
 
 
 async def parse_natural_language_task(text: str) -> dict:
-    model = get_gemini_model()
-    if not model:
-        return {"title": text, "priority": "medium", "tags": ""}
+    from datetime import date
 
-    prompt = f"""Parse this natural language task input and return JSON only.
-
-Input: "{text}"
-
-Return JSON with these fields:
-- title: string (clean task title)
+    system = f"""You turn a task typed in English or Turkish into JSON. Today is {date.today():%A, %Y-%m-%d}.
+Return one JSON object with these fields and nothing else:
+- title: string (clean task title, in the language of the input)
 - priority: "low" | "medium" | "high"
 - estimated_minutes: number or null
 - tags: comma-separated string or ""
-- task_date: "YYYY-MM-DD" or null (if a date is mentioned)
-
-Only return valid JSON, nothing else."""
-
-    response = model.generate_content(prompt)
-    import json
-    try:
-        text_response = response.text.strip()
-        if text_response.startswith("```"):
-            text_response = text_response.split("```")[1]
-            if text_response.startswith("json"):
-                text_response = text_response[4:]
-        return json.loads(text_response.strip())
-    except Exception:
-        return {"title": text, "priority": "medium", "estimated_minutes": None, "tags": "", "task_date": None}
+- task_date: "YYYY-MM-DD" or null (if a date is mentioned)"""
+    parsed = _extract_json_object(await _ollama_generate(system, text) or "") or {}
+    title = str(parsed.get("title") or "").strip() or text
+    priority = parsed.get("priority")
+    minutes = parsed.get("estimated_minutes")
+    day = str(parsed.get("task_date") or "")
+    return {
+        "title": title[:500],
+        "priority": priority if priority in ("low", "medium", "high") else "medium",
+        "estimated_minutes": int(minutes) if isinstance(minutes, (int, float)) and 0 < minutes <= 1440 else None,
+        "tags": parsed["tags"] if isinstance(parsed.get("tags"), str) else "",
+        "task_date": day if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) else None,
+    }
 
 
 ALLOWED_KINDS = {"monthly", "weekly", "habit", "task"}
@@ -405,43 +345,6 @@ def _normalize_history(messages: list[dict]) -> list[dict]:
     return history
 
 
-async def _gemini_chat(system: str, history: list[dict]) -> dict:
-    if not settings.gemini_api_key:
-        return {
-            "message": "The assistant isn't connected yet. Add GEMINI_API_KEY to backend/.env "
-                       "and restart the backend to enable it.",
-            "suggestions": [],
-        }
-    import google.generativeai as genai
-
-    genai.configure(api_key=settings.gemini_api_key)
-    model = genai.GenerativeModel(
-        "gemini-2.5-flash-lite",
-        system_instruction=system,
-        generation_config={"response_mime_type": "application/json"},
-    )
-    contents = [
-        {"role": "model" if m["role"] == "assistant" else "user", "parts": [m["content"]]}
-        for m in history
-    ]
-    try:
-        response = await model.generate_content_async(contents)
-    except Exception as e:
-        if "ResourceExhausted" in type(e).__name__ or "429" in str(e):
-            return {
-                "message": "I've hit Gemini's rate limit for now — that's a quota cap on the "
-                           "API key, not your plan. Give it a minute and try again.",
-                "suggestions": [],
-            }
-        return {"message": "Sorry, I hit an error talking to the AI. Please try again.", "suggestions": []}
-
-    try:
-        raw_text = response.text
-    except Exception:
-        return {"message": "The AI returned an empty response. Please try again.", "suggestions": []}
-    return _parse_chat_json(raw_text)
-
-
 async def _ollama_chat(system: str, history: list[dict]) -> dict:
     import httpx
 
@@ -465,7 +368,7 @@ async def _ollama_chat(system: str, history: list[dict]) -> dict:
 
 
 def external_ai_configured() -> bool:
-    return bool(settings.external_ai_base_url and settings.external_ai_api_key and settings.external_ai_model)
+    return bool(settings.external_ai_enabled and settings.external_ai_base_url and settings.external_ai_api_key and settings.external_ai_model)
 
 
 async def _external_chat(system: str, history: list[dict]) -> dict:
@@ -499,7 +402,7 @@ async def _external_chat(system: str, history: list[dict]) -> dict:
 
 
 async def chat_with_assistant(messages: list[dict], ctx: dict, language: str = "en", use_external: bool = False) -> dict:
-    """Goal-planning chat. Dispatches to the configured provider (gemini | ollama).
+    """Goal-planning chat. Dispatches to the Ollama model.
 
     use_external routes to the external OpenAI-compatible API; the caller must only
     set it for admin users.
@@ -512,7 +415,4 @@ async def chat_with_assistant(messages: list[dict], ctx: dict, language: str = "
     if use_external and external_ai_configured():
         return await _external_chat(system, history)
 
-    provider = (settings.ai_provider or "gemini").lower()
-    if provider == "ollama" and settings.ollama_base_url:
-        return await _ollama_chat(system, history)
-    return await _gemini_chat(system, history)
+    return await _ollama_chat(system, history)

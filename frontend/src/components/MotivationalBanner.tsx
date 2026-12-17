@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Sparkles, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { aiApi } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import { useI18n } from "@/contexts/LanguageContext";
 
 const LOCAL_FALLBACKS: Record<string, string[]> = {
@@ -23,6 +24,8 @@ const LOCAL_FALLBACKS: Record<string, string[]> = {
 
 export function MotivationalBanner() {
   const { t, lang } = useI18n();
+  const { user } = useAuth();
+  const aiOn = !!user?.ai_enabled && user.ai_available;
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [source, setSource] = useState<"local" | "ai">("local");
@@ -70,7 +73,7 @@ export function MotivationalBanner() {
             variant="ghost"
             size="icon"
             className="-my-1.5 h-9 w-9 text-muted-foreground"
-            onClick={() => fetchMessage(true)}
+            onClick={() => fetchMessage(aiOn)}
             disabled={loading}
             aria-label={t("banner.refresh")}
             title={t("banner.refresh")}

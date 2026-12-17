@@ -29,8 +29,6 @@ FEATURE_MAP: dict[str, str] = {
     "planning/life-areas": "life_areas",
     "planning": "planning_other",
     "habits": "habits",
-    "tracking/mood": "mood",
-    "tracking/health": "health",
     "tracking/books": "reading",
     "ai/chat": "ai_chat",
     "ai/conversations": "ai_chat",
@@ -42,7 +40,7 @@ FEATURE_MAP: dict[str, str] = {
 
 _UPSERT = text("""
     INSERT INTO user_activity (user_id, day, feature, views, actions)
-    VALUES (:user_id, :day, :feature, :views, :actions)
+    SELECT id, :day, :feature, :views, :actions FROM users WHERE id = :user_id
     ON CONFLICT (user_id, day, feature) DO UPDATE
     SET views = user_activity.views + EXCLUDED.views,
         actions = user_activity.actions + EXCLUDED.actions
@@ -63,7 +61,8 @@ def feature_for(method: str, path: str) -> Optional[str]:
     if segs[0] == "auth":
         # Loading /auth/me is what the app does on every open: a good "session" signal.
         return "app_open" if method == "GET" and segs[1:] == ["me"] else None
-    if segs[0] in ("admin", "uploads"):
+    # Mood and health use is not counted; neither are privacy choices or the account's own deletion.
+    if segs[0] in ("admin", "uploads", "images", "privacy", "account") or segs[:2] in (["tracking", "mood"], ["tracking", "health"]):
         return None
     for n in (2, 1):
         key = "/".join(segs[:n])

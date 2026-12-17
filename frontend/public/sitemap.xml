@@ -2,8 +2,33 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://lifeplanner.hilalsay.com.tr/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://lifeplanner.hilalsay.com.tr/aydinlatma</loc>
+    <lastmod>2026-12-17</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://lifeplanner.hilalsay.com.tr/acik-riza</loc>
+    <lastmod>2026-12-17</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://lifeplanner.hilalsay.com.tr/cerezler</loc>
+    <lastmod>2026-12-17</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://lifeplanner.hilalsay.com.tr/kullanim-kosullari</loc>
+    <lastmod>2026-12-17</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://lifeplanner.hilalsay.com.tr/yardim</loc>
+    <lastmod>2026-12-17</lastmod>
+    <priority>0.3</priority>
   </url>
 </urlset>

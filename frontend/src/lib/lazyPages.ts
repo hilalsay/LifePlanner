@@ -5,8 +5,7 @@ import { PageLoadError } from "@/components/PageLoadError";
 const load = {
   Layout: () => import("@/components/layout/Layout").then((m) => ({ default: m.Layout })),
   LoginPage: () => import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage })),
-  RegisterPage: () => import("@/pages/RegisterPage").then((m) => ({ default: m.RegisterPage })),
-  VerifyEmailPage: () => import("@/pages/VerifyEmailPage").then((m) => ({ default: m.VerifyEmailPage })),
+  LegalPage: () => import("@/pages/LegalPage").then((m) => ({ default: m.LegalPage })),
   DayView: () => import("@/pages/DayView").then((m) => ({ default: m.DayView })),
   WeekView: () => import("@/pages/WeekView").then((m) => ({ default: m.WeekView })),
   MonthView: () => import("@/pages/MonthView").then((m) => ({ default: m.MonthView })),
@@ -17,7 +16,7 @@ const load = {
   AdminPage: () => import("@/pages/AdminPage").then((m) => ({ default: m.AdminPage })),
 };
 
-type PageModule = { default: ComponentType };
+type PageModule<P> = { default: ComponentType<P> };
 const RELOADED_AT = "page-reload";
 
 /**
@@ -25,9 +24,9 @@ const RELOADED_AT = "page-reload";
  * get the new version. If that just happened, or there is no connection, show
  * an error instead, so it can't loop.
  */
-function page(load: () => Promise<PageModule>) {
+function page<P = object>(load: () => Promise<PageModule<P>>) {
   return lazy(() =>
-    load().catch((): PageModule | Promise<PageModule> => {
+    load().catch((): PageModule<P> | Promise<PageModule<P>> => {
       const last = Number(sessionStorage.getItem(RELOADED_AT) ?? 0);
       if (!navigator.onLine || Date.now() - last < 30_000) return { default: PageLoadError };
       sessionStorage.setItem(RELOADED_AT, String(Date.now()));
@@ -39,8 +38,7 @@ function page(load: () => Promise<PageModule>) {
 
 export const Layout = page(load.Layout);
 export const LoginPage = page(load.LoginPage);
-export const RegisterPage = page(load.RegisterPage);
-export const VerifyEmailPage = page(load.VerifyEmailPage);
+export const LegalPage = page(load.LegalPage);
 export const DayView = page(load.DayView);
 export const WeekView = page(load.WeekView);
 export const MonthView = page(load.MonthView);

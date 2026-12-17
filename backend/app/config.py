@@ -5,17 +5,18 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "postgresql://lifeplanner:lifeplanner123@localhost:5432/life_planner"
-    gemini_api_key: str = ""
     google_books_api_key: str = ""
 
-    # AI provider for the assistant chat: "gemini" or "ollama"
-    ai_provider: str = "gemini"
+    # AI features run on an Ollama server. "ollama", or "off" to switch them off for everybody.
+    ai_provider: str = "ollama"
     # Ollama (local/self-hosted LLM)
     ollama_base_url: str = ""
     ollama_model: str = "qwen2.5:3b"
     ollama_host_header: str = "127.0.0.1"  # Ollama's DNS-rebind guard expects a localhost Host
 
-    # External OpenAI-compatible LLM API (e.g. NVIDIA NIM / EVREN), only for users with is_admin
+    # External OpenAI-compatible LLM API (e.g. NVIDIA NIM / EVREN), only for users with is_admin.
+    # Off unless switched on here. Before switching it on, add the recipient to the privacy notice.
+    external_ai_enabled: bool = False
     external_ai_base_url: str = ""
     external_ai_api_key: str = ""
     external_ai_model: str = ""
@@ -32,16 +33,7 @@ class Settings(BaseSettings):
     # OAuth
     google_client_id: str = ""
     google_client_secret: str = ""
-    github_client_id: str = ""
-    github_client_secret: str = ""
     environment: str = "development"
-    # Outgoing email (sign-up verification). Port 465 = implicit TLS, else STARTTLS.
-    smtp_host: str = ""
-    smtp_port: int = 587
-    smtp_username: str = ""
-    smtp_password: str = ""
-    smtp_from: str = ""  # e.g. "Life Planner <no-reply@example.com>"
-    email_verify_expire_hours: int = 24
     # URLs
     frontend_url: str = "http://localhost:5173"
     backend_url: str = "http://localhost:8000"

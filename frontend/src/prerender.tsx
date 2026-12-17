@@ -10,10 +10,7 @@ const signedOut = async () => {};
 const auth: ContextType<typeof AuthContext> = {
   user: null,
   isLoading: false,
-  login: signedOut,
-  register: signedOut,
-  verifyEmail: signedOut,
-  resendVerification: signedOut,
+  setUser: () => {},
   logout: signedOut,
   updateProfile: signedOut,
   uploadAvatar: signedOut,

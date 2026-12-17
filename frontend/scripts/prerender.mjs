@@ -22,11 +22,18 @@ const marker = '<div id="root"></div>';
 if (!before.includes(marker)) throw new Error("prerender: #root placeholder not found in dist/index.html");
 
 // Same theme rule as ThemeContext (stored choice, else the OS), applied before first paint.
-const headScript =
-  '<script>(function(){var d=document.documentElement;' +
+const script =
+  '(function(){var d=document.documentElement;' +
   'if(location.pathname!=="/")d.setAttribute("data-shell","");' +
   'try{var t=localStorage.getItem("theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))d.classList.add("dark")}catch(e){}' +
-  "})()</script><style>html[data-shell] [data-prerendered]{display:none}</style>";
+  "})()";
+// The content security policy only runs this script by its hash.
+const hash = `'sha256-${createHash("sha256").update(script).digest("base64")}'`;
+if (!readFileSync(new URL("../../deploy/nginx-security-headers.conf", import.meta.url), "utf8").includes(hash))
+  throw new Error(`prerender: put ${hash} into script-src in deploy/nginx-security-headers.conf`);
+const headScript =
+  `<script>${script}</script>` +
+  "<style>html[data-shell] [data-prerendered]{display:none}</style>";
 
 const after = before
   .replace("</head>", `    ${headScript}\n  </head>`)

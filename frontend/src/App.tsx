@@ -7,11 +7,11 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { LandingPage } from "@/pages/LandingPage";
 import { PageLoader } from "@/components/PageLoader";
+import { LEGAL_IDS, LEGAL_PATHS } from "@/lib/legal/types";
 import {
   Layout,
   LoginPage,
-  RegisterPage,
-  VerifyEmailPage,
+  LegalPage,
   DayView,
   WeekView,
   MonthView,
@@ -33,8 +33,9 @@ export default function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/register" element={<LoginPage signUp />} />
+          <Route path="/verify-email" element={<Navigate to="/login" replace />} />
+          {LEGAL_IDS.map((id) => <Route key={id} path={LEGAL_PATHS[id]} element={<LegalPage id={id} />} />)}
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
               <Route path="/today" element={<DayView />} />

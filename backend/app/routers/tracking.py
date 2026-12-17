@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.dependencies import get_current_user_id
+from app.dependencies import get_current_user_id, require_health_consent
 from app.models.tracking import MoodEntry, HealthEntry, BookEntry
 from app.schemas.tracking import (
     MoodEntryCreate, MoodEntryUpdate, MoodEntryOut,
@@ -33,7 +33,7 @@ def list_mood(
     from_date: Optional[date] = Query(None),
     to_date: Optional[date] = Query(None),
     db: Session = Depends(get_db),
-    user_id: uuid.UUID = Depends(get_current_user_id),
+    user_id: uuid.UUID = Depends(require_health_consent),
 ):
     q = db.query(MoodEntry).filter(MoodEntry.user_id == user_id, MoodEntry.is_deleted == False)
     if from_date:
@@ -47,7 +47,7 @@ def list_mood(
 def create_mood(
     data: MoodEntryCreate,
     db: Session = Depends(get_db),
-    user_id: uuid.UUID = Depends(get_current_user_id),
+    user_id: uuid.UUID = Depends(require_health_consent),
 ):
     existing = db.query(MoodEntry).filter(
         MoodEntry.entry_date == data.entry_date,
@@ -72,7 +72,7 @@ def update_mood(
     entry_id: uuid.UUID,
     data: MoodEntryUpdate,
     db: Session = Depends(get_db),
-    user_id: uuid.UUID = Depends(get_current_user_id),
+    user_id: uuid.UUID = Depends(require_health_consent),
 ):
     obj = db.query(MoodEntry).filter(MoodEntry.id == entry_id, MoodEntry.user_id == user_id).first()
     if not obj:
@@ -91,7 +91,7 @@ def list_health(
     from_date: Optional[date] = Query(None),
     to_date: Optional[date] = Query(None),
     db: Session = Depends(get_db),
-    user_id: uuid.UUID = Depends(get_current_user_id),
+    user_id: uuid.UUID = Depends(require_health_consent),
 ):
     q = db.query(HealthEntry).filter(HealthEntry.user_id == user_id, HealthEntry.is_deleted == False)
     if from_date:
@@ -105,7 +105,7 @@ def list_health(
 def upsert_health(
     data: HealthEntryCreate,
     db: Session = Depends(get_db),
-    user_id: uuid.UUID = Depends(get_current_user_id),
+    user_id: uuid.UUID = Depends(require_health_consent),
 ):
     existing = db.query(HealthEntry).filter(
         HealthEntry.entry_date == data.entry_date,
@@ -130,7 +130,7 @@ def update_health(
     entry_id: uuid.UUID,
     data: HealthEntryUpdate,
     db: Session = Depends(get_db),
-    user_id: uuid.UUID = Depends(get_current_user_id),
+    user_id: uuid.UUID = Depends(require_health_consent),
 ):
     obj = db.query(HealthEntry).filter(HealthEntry.id == entry_id, HealthEntry.user_id == user_id).first()
     if not obj:

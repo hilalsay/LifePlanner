@@ -24,6 +24,8 @@ import { dateLocale } from "@/lib/dateLocale";
 import { Button } from "@/components/ui/button";
 import { aiApi, planningApi, habitsApi, type Conversation } from "@/lib/api";
 import { hasChatDragItem, readChatDragItem, type DragItem, type DragItemKind } from "@/lib/dragItem";
+import { AiOff } from "@/components/privacy/AiEnableDialog";
+import { useAuth } from "@/contexts/AuthContext";
 import { useI18n } from "@/contexts/LanguageContext";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { usePreferences } from "@/contexts/PreferencesContext";
@@ -87,6 +89,8 @@ const OVERLAY_QUERY = "(max-width: 767px)";
 export function AssistantPanel({ open, onClose }: AssistantPanelProps) {
   const { t, lang } = useI18n();
   const { hideCompleted } = usePreferences();
+  const { user } = useAuth();
+  const aiOn = !!user?.ai_enabled && user.ai_available;
   const makeGreeting = (): ChatMessage => ({
     id: "greeting",
     role: "assistant",
@@ -504,7 +508,10 @@ export function AssistantPanel({ open, onClose }: AssistantPanelProps) {
               </div>
             )}
 
-            {/* Composer — shrink-0 keeps it pinned; extra bottom padding clears the mobile bottom nav (h-16) */}
+            {!aiOn ? (
+              <AiOff className="shrink-0 border-t px-4 pb-20 pt-4 text-sm text-muted-foreground md:pb-4" />
+            ) : (
+            /* Composer — shrink-0 keeps it pinned; extra bottom padding clears the mobile bottom nav (h-16) */
             <div className="shrink-0 border-t px-3 pt-3 pb-20 md:pb-3">
               {attachments.length > 0 && (
                 <div className="mb-2 flex flex-wrap gap-1.5">
@@ -546,10 +553,12 @@ export function AssistantPanel({ open, onClose }: AssistantPanelProps) {
                   {cooldown > 0 ? <span className="text-xs font-semibold">{cooldown}</span> : <Send className="h-4 w-4" />}
                 </Button>
               </div>
-              <p className="mt-2 text-center text-[11px] text-muted-foreground">
+              <p className="mt-2 text-center text-xs text-muted-foreground">{t("ai.dontWrite")}</p>
+              <p className="mt-1 text-center text-[11px] text-muted-foreground">
                 {cooldown > 0 ? t("assistant.cooldown", { n: cooldown }) : t("assistant.footer")}
               </p>
             </div>
+            )}
           </>
         ) : (
           <PlanTab plan={plan} extra={planExtra} />

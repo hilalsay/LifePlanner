@@ -24,5 +24,21 @@ LOCAL_MESSAGES = [
 ]
 
 
-def get_local_message() -> str:
-    return random.choice(LOCAL_MESSAGES)
+LOCAL_MESSAGES_TR = [
+    "Bu kadar yolu sadece burada durmak için gelmedin. Geldiysen de, etkileyici.",
+    "Bugünün gündemi: dünden biraz daha az dağınık ol. Küçük adımlar.",
+    "Gelecekteki sen seni izliyor. Yorgun ama gururlu görünüyor.",
+    "Mükemmel değil, biraz daha iyi. Bugünlük bu yeter.",
+    "Beynin aradı. Su içmeni ve birkaç sekme kapatmanı istiyor.",
+    "Şimdiye kadarki bütün kötü günlerini atlattın. Harika bir istatistik.",
+    "Düzenli küçük adımlar, hiç atılmayan dev adımlardan hızlıdır.",
+    "İlerlemenin sırrı başlamak. Başlamanın sırrı da ilk maddeyi çok küçük yazmak.",
+    "Hedefler: yazıldı. Planlar: yarım. Mod: mükemmel.",
+    "Disiplin, otomatikleştirmeyi hatırladığın motivasyondur.",
+    "Plan şu: işi yap, iyi hisset, tekrarla. Basit. Uygulanabilir. Genellikle.",
+    "Tek rakibin dünkü sen. Dünkü sen de biraz şaşkındı.",
+]
+
+
+def get_local_message(language: str = "en") -> str:
+    return random.choice(LOCAL_MESSAGES_TR if language == "tr" else LOCAL_MESSAGES)

@@ -20,7 +20,7 @@ const TALKS = [
     ask: "Plan my week",
     lines: [
       "Plan my week around three runs.",
-      "Tuesday, Friday and Sunday mornings are free. I'd keep Sunday for the long one and leave Thursday empty, since your energy was low the last two Thursdays.",
+      "Tuesday, Friday and Sunday mornings are free. I'd keep Sunday for the long one and leave Thursday empty, so you rest before Friday's run.",
       "Perfect, do that.",
       "Added: 3 km on Tuesday, 5 km on Friday, 6 km on Sunday. All at 7am.",
     ],

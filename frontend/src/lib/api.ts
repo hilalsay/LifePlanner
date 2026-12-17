@@ -1,4 +1,6 @@
+import type { User } from "@/contexts/AuthContext";
 import type { DragItem } from "./dragItem";
+import type { Lang } from "./i18n";
 
 const BASE = "/api/v1";
 
@@ -198,6 +200,18 @@ export const accountApi = {
   exportUrl: `${BASE}/account/export`,
   deleteAccount: (confirmEmail: string) =>
     request<{ message: string }>("/account/delete", { method: "POST", body: JSON.stringify({ confirm_email: confirmEmail }) }),
+};
+
+/** Each call answers with the account as it is afterwards. */
+export const privacyApi = {
+  noticeSeen: (version: string, language: Lang) =>
+    request<User>("/privacy/notice", { method: "POST", body: JSON.stringify({ version, language }) }),
+  giveHealthConsent: (version: string, language: Lang) =>
+    request<User>("/privacy/health-consent", { method: "POST", body: JSON.stringify({ agreed: true, version, language }) }),
+  /** Also deletes all mood and health records. */
+  withdrawHealthConsent: (language: Lang) =>
+    request<User>("/privacy/health-consent/withdraw", { method: "POST", body: JSON.stringify({ language }) }),
+  setAi: (enabled: boolean) => request<User>("/privacy/ai", { method: "PUT", body: JSON.stringify({ enabled }) }),
 };
 
 export const aiApi = {

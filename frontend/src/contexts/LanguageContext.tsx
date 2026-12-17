@@ -13,7 +13,8 @@ const LanguageContext = createContext<LanguageContextValue | null>(null);
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLang] = useState<Lang>(() => {
     const stored = localStorage.getItem("lang");
-    return stored === "tr" ? "tr" : "en";
+    if (stored === "tr" || stored === "en") return stored;
+    return navigator.language?.toLowerCase().startsWith("tr") ? "tr" : "en";
   });
 
   useEffect(() => {

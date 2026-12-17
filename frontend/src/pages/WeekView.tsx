@@ -8,6 +8,8 @@ import { planningApi, aiApi, type WeeklyPriority, type WeeklyAIReview, type Dail
 import { cn } from "@/lib/utils";
 import { getISOWeek, toDateString } from "@/lib/utils";
 import { setChatDragItem } from "@/lib/dragItem";
+import { AiOff } from "@/components/privacy/AiEnableDialog";
+import { useAuth } from "@/contexts/AuthContext";
 import { useI18n } from "@/contexts/LanguageContext";
 import { dateLocale } from "@/lib/dateLocale";
 
@@ -35,6 +37,8 @@ function weekDeadlineText(
 function WeeklyReviewCard({ year, week, isCurrentWeek }: { year: number; week: number; isCurrentWeek: boolean }) {
   const { t, lang } = useI18n();
   const locale = dateLocale(lang);
+  const { user } = useAuth();
+  const aiOn = !!user?.ai_enabled && user.ai_available;
   const [reviews, setReviews] = useState<WeeklyAIReview[]>([]);
   const [generating, setGenerating] = useState(false);
   const [streamText, setStreamText] = useState("");
@@ -60,7 +64,7 @@ function WeeklyReviewCard({ year, week, isCurrentWeek }: { year: number; week: n
     setStreamText("");
     setError(false);
     try {
-      await aiApi.streamWeeklyReview(lang, setStreamText);
+      if (!(await aiApi.streamWeeklyReview(lang, setStreamText)).trim()) throw new Error("no answer");
       // The server saves a cleaned-up copy once the stream ends.
       setReviews(await aiApi.getWeeklyReviews());
     } catch {
@@ -81,7 +85,7 @@ function WeeklyReviewCard({ year, week, isCurrentWeek }: { year: number; week: n
             <Sparkles className="h-4 w-4 text-primary" />
             {t("week.aiReview")}
           </CardTitle>
-          {isCurrentWeek && (
+          {isCurrentWeek && aiOn && (
             <Button size="sm" variant="outline" onClick={generate} disabled={generating} className="shrink-0">
               {generating ? (
                 <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />{t("week.generatingReview")}</>
@@ -120,6 +124,7 @@ function WeeklyReviewCard({ year, week, isCurrentWeek }: { year: number; week: n
             {isCurrentWeek ? t("week.noReviewYet") : t("week.reviewOnlyCurrentWeek")}
           </p>
         )}
+        {isCurrentWeek && !aiOn && <AiOff className="mt-3 text-sm text-muted-foreground" />}
       </CardContent>
     </Card>
   );

@@ -1,25 +1,35 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Moon, Sun, Languages, Check, LogOut, User as UserIcon, Loader2, Upload, Trash2, Download } from "lucide-react";
-import { accountApi } from "@/lib/api";
+import { accountApi, privacyApi } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CalendarImportCard } from "@/components/settings/CalendarImportCard";
+import { LegalLinks } from "@/components/legal/LegalLinks";
+import { AiEnableDialog } from "@/components/privacy/AiEnableDialog";
+import { HealthPrivacy } from "@/components/privacy/HealthPrivacy";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useI18n } from "@/contexts/LanguageContext";
 import { usePreferences } from "@/contexts/PreferencesContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { dateLocale } from "@/lib/dateLocale";
+import { imageSrc } from "@/lib/images";
 import { type Lang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 
-const PROVIDER_NAME: Record<string, string> = { google: "Google", github: "GitHub" };
+function Switch({ on }: { on: boolean }) {
+  return (
+    <span className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", on ? "bg-primary" : "bg-muted-foreground/30")}>
+      <span className={cn("absolute left-0 top-0.5 h-5 w-5 rounded-full bg-white transition-transform", on ? "translate-x-[22px]" : "translate-x-0.5")} />
+    </span>
+  );
+}
 
 export function SettingsPage() {
   const { theme, toggle } = useTheme();
   const { t, lang, setLang } = useI18n();
   const { hideCompleted, setHideCompleted } = usePreferences();
-  const { user, logout, updateProfile, uploadAvatar } = useAuth();
+  const { user, setUser, logout, updateProfile, uploadAvatar } = useAuth();
 
   const [displayName, setDisplayName] = useState(user?.display_name ?? "");
   const [saving, setSaving] = useState(false);
@@ -27,17 +37,35 @@ export function SettingsPage() {
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [avatarFailed, setAvatarFailed] = useState(false);
-  const hasAvatar = !!user?.avatar_url && !avatarFailed;
+  const hasAvatar = !!imageSrc(user?.avatar_url) && !avatarFailed;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteEmail, setDeleteEmail] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const [askingAi, setAskingAi] = useState(false);
+  const [aiError, setAiError] = useState(false);
+
+  const switchAi = async () => {
+    setAiError(false);
+    if (!user?.ai_enabled) return setAskingAi(true);
+    try {
+      setUser(await privacyApi.setAi(false));
+    } catch {
+      setAiError(true);
+    }
+  };
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.avatar_url]);
 
   const deleteAccount = async () => {
     setDeleting(true);
     setDeleteError(null);
     try {
       await accountApi.deleteAccount(deleteEmail);
+      localStorage.clear();
       window.location.href = "/";
     } catch {
       setDeleteError(t("settings.deleteError"));
@@ -109,7 +137,7 @@ export function SettingsPage() {
               title={t("settings.changePhoto")}
             >
               {hasAvatar ? (
-                <img src={user!.avatar_url!} alt="" referrerPolicy="no-referrer" onError={() => setAvatarFailed(true)} className="h-16 w-16 rounded-full object-cover" />
+                <img src={imageSrc(user!.avatar_url)} alt="" onError={() => setAvatarFailed(true)} className="h-16 w-16 rounded-full object-cover" />
               ) : (
                 <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/20 text-xl font-semibold text-primary">
                   {initial}
@@ -238,9 +266,22 @@ export function SettingsPage() {
       {/* Assistant */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">{t("settings.assistant")}</CardTitle>
+          <CardTitle className="text-base">{t("settings.ai")}</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-5">
+          {user?.ai_available || user?.ai_enabled ? (
+            <div className="space-y-2">
+              <button type="button" role="switch" aria-checked={!!user.ai_enabled} onClick={switchAi} className="flex w-full items-center justify-between gap-3 text-left">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{t("ai.switch")}</p>
+                  <p className="text-xs text-muted-foreground">{t("ai.switchHint")}</p>
+                </div>
+                <Switch on={!!user.ai_enabled} />
+              </button>
+              {aiError && <p role="alert" className="text-xs text-danger">{t("common.saveError")}</p>}
+              {askingAi && <AiEnableDialog onClose={() => setAskingAi(false)} />}
+            </div>
+          ) : <p className="text-sm text-muted-foreground">{t("ai.unavailable")}</p>}
           <button
             type="button"
             role="switch"
@@ -252,21 +293,17 @@ export function SettingsPage() {
               <p className="text-sm font-medium">{t("settings.hideCompleted")}</p>
               <p className="text-xs text-muted-foreground">{t("settings.hideCompletedHint")}</p>
             </div>
-            <span
-              className={cn(
-                "relative h-6 w-11 shrink-0 rounded-full transition-colors",
-                hideCompleted ? "bg-primary" : "bg-muted-foreground/30"
-              )}
-            >
-              <span
-                className={cn(
-                  "absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform",
-                  hideCompleted ? "translate-x-[22px]" : "translate-x-0.5"
-                )}
-              />
-            </span>
+            <Switch on={hideCompleted} />
           </button>
         </CardContent>
+      </Card>
+
+      {/* Mood and health */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">{t("settings.health")}</CardTitle>
+        </CardHeader>
+        <CardContent><HealthPrivacy /></CardContent>
       </Card>
 
       {/* Account */}
@@ -277,8 +314,9 @@ export function SettingsPage() {
         <CardContent className="space-y-3">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <UserIcon className="h-4 w-4" />
-            {t("settings.signedInWith", { provider: !user?.provider || user.provider === "email" ? t("settings.providerEmail") : PROVIDER_NAME[user.provider] ?? user.provider })}
+            {t("settings.signedInWith", { provider: user?.provider === "email" ? t("settings.providerEmail") : "Google" })}
           </div>
+          {user?.provider === "email" && <p className="rounded-lg bg-warning-soft p-3 text-sm text-warning">{t("auth.emailEnded", { email: user.email })}</p>}
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={logout}>
               <LogOut className="mr-2 h-4 w-4" /> {t("nav.signOut")}
@@ -338,6 +376,7 @@ export function SettingsPage() {
         </CardHeader>
         <CardContent className="text-xs text-muted-foreground space-y-1">
           <p>Life Planner v0.1.0</p>
+          <LegalLinks />
         </CardContent>
       </Card>
     </div>

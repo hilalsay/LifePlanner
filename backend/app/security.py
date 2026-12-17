@@ -13,14 +13,9 @@ from fastapi.responses import JSONResponse
 from app.config import settings
 
 # (method, path prefix) -> (max requests, window seconds), keyed per client IP.
-# Login/register are per IP to slow password guessing and mass sign-ups;
-# the LLM endpoints are per IP as well because they are the expensive ones.
+# The LLM endpoints are here because they are the expensive ones.
 _LIMITS: list[tuple[str, str, int, int]] = [
-    ("POST", "/api/v1/auth/login", 10, 300),
-    ("POST", "/api/v1/auth/register", 5, 3600),
     ("POST", "/api/v1/auth/refresh", 60, 300),
-    ("POST", "/api/v1/auth/verify-email", 20, 3600),
-    ("POST", "/api/v1/auth/resend-verification", 3, 3600),
     ("POST", "/api/v1/auth/me/avatar", 10, 3600),
     ("POST", "/api/v1/account/delete", 5, 3600),
     ("GET", "/api/v1/account/export", 10, 3600),
@@ -29,6 +24,9 @@ _LIMITS: list[tuple[str, str, int, int]] = [
     ("POST", "/api/v1/ai/weekly-review", 10, 3600),
     ("POST", "/api/v1/ai/parse-task", 60, 300),
     ("GET", "/api/v1/ai/motivational", 30, 3600),
+    ("POST", "/api/v1/privacy/", 60, 3600),
+    ("GET", "/api/v1/images", 600, 300),
+    ("GET", "/api/v1/auth/google", 60, 300),
     ("GET", "/api/v1/tracking/books/search", 60, 300),
 ]
 

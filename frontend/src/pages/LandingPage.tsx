@@ -110,15 +110,16 @@ export function LandingPage() {
             <div>
               <Reveal as="h2" className="font-display text-3xl font-semibold leading-tight md:text-4xl">Meet AIzen</Reveal>
               <p className="mt-4 max-w-lg text-lg leading-relaxed text-muted-foreground">
-                AIzen knows your tasks, goals, habits and history. Ask it to review your week, suggest priorities, or think
+                AIzen sees your monthly focus, weekly priorities, habits and today's tasks. Ask it to suggest priorities or think
                 a decision through, and it answers from <em className="font-display text-foreground">your actual plan</em>, not generic advice.
               </p>
               <ul className="mt-6 space-y-3">
                 {[
-                  "Reads your habit streaks and mood history",
+                  "Knows your habits and today's tasks",
                   "Connects daily tasks to your long-range goals",
                   "Writes a weekly review of how things went",
                   "Drag any task or goal into the chat to discuss it",
+                  "Off until you switch it on, and it never gets your mood or health records",
                 ].map((p) => (
                   <li key={p} className="flex items-start gap-3">
                     <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -167,7 +168,12 @@ export function LandingPage() {
             <img src="/android-chrome-192x192.png" alt="" className="h-5 w-5 rounded dark:invert" />
             © {new Date().getFullYear()} Life Planner
           </span>
-          <nav aria-label="Footer" className="flex gap-6">
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
+            <Link to="/aydinlatma" className="hover:text-foreground">Privacy notice</Link>
+            <Link to="/acik-riza" className="hover:text-foreground">Health data consent</Link>
+            <Link to="/cerezler" className="hover:text-foreground">Cookies</Link>
+            <Link to="/kullanim-kosullari" className="hover:text-foreground">Terms</Link>
+            <Link to="/yardim" className="hover:text-foreground">Help</Link>
             <a href="https://github.com/hilalsay/LifePlanner" target="_blank" rel="noopener noreferrer" className="hover:text-foreground">GitHub</a>
             <Link to="/login" className="hover:text-foreground">Sign in</Link>
             <Link to="/register" className="hover:text-foreground">Register</Link>

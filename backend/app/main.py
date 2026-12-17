@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -6,16 +8,26 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
-from app.routers import planning, habits, tracking, ai, auth, admin, account, calendar_import
+from app.routers import planning, habits, tracking, ai, auth, admin, account, calendar_import, images, privacy
 from app.services.activity_service import track
 from app.services import security_log
+from app.services.jobs import cleanup_loop
 from app.security import allowed_origins, assert_production_config, check_body_size, check_origin, check_rate_limit
 from app.services.auth_service import decode_access_token
 
 assert_production_config()
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    job = asyncio.create_task(cleanup_loop())
+    yield
+    job.cancel()
+
+
 # No public API docs: the schema is not needed by the app and only helps attackers map it.
-app = FastAPI(title="Life Planner API", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Life Planner API", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None,
+              lifespan=lifespan)
 
 # Local uploads (e.g. avatars), served under the /api prefix so the dev proxy reaches it.
 UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
@@ -54,7 +66,8 @@ async def guard_and_track(request: Request, call_next):
     return response
 
 
-app.add_middleware(SessionMiddleware, secret_key=settings.session_secret_key, https_only=settings.cookie_secure)
+app.add_middleware(SessionMiddleware, secret_key=settings.session_secret_key, https_only=settings.cookie_secure,
+                   max_age=600)  # only carries the state of a Google sign-in
 
 app.add_middleware(
     CORSMiddleware,
@@ -72,6 +85,8 @@ app.include_router(ai.router, prefix="/api/v1")
 app.include_router(admin.router, prefix="/api/v1")
 app.include_router(account.router, prefix="/api/v1")
 app.include_router(calendar_import.router, prefix="/api/v1")
+app.include_router(privacy.router, prefix="/api/v1")
+app.include_router(images.router, prefix="/api/v1")
 
 app.mount("/api/v1/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 

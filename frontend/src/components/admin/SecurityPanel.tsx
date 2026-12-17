@@ -17,7 +17,7 @@ const RANGES = [
 
 const KINDS = [
   "probe", "origin_blocked", "admin_denied", "account_locked", "takeover_blocked", "login_failed", "rate_limited",
-  "body_too_large", "unknown_route", "login_unverified", "signup", "email_verified", "admin_action",
+  "body_too_large", "unknown_route", "login_unverified", "signup", "email_verified", "admin_action", "account_deleted",
 ] as const;
 
 const SEV_STYLE: Record<Severity, string> = {
@@ -94,18 +94,17 @@ export function SecurityPanel() {
       {error && <ErrorState message={error} onRetry={load} retryLabel={at("retry")} />}
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {data ? (
           <>
             <Stat label={at("highSeverity")} value={data.by_severity.high} hint={at("highSeverityHint")} />
             <Stat label={at("probes")} value={tot("probe")} hint={at("probesHint")} />
-            <Stat label={at("failedLogins")} value={tot("login_failed")} hint={tot("account_locked") ? at("lockouts", { n: tot("account_locked") }) : undefined} />
             <Stat label={at("rateLimited")} value={tot("rate_limited")} />
-            <Stat label={at("signups")} value={tot("signup")} hint={at("nConfirmed", { n: tot("email_verified") })} />
+            <Stat label={at("signups")} value={tot("signup")} />
             <Stat label={at("suspiciousIps")} value={data.unique_ips} />
           </>
         ) : (
-          Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-[92px]" />)
+          Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-[92px]" />)
         )}
       </div>
 

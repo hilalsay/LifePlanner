@@ -9,8 +9,8 @@ from app.models.base import Base
 class SecurityEvent(Base):
     """Suspicious or security-relevant requests, for the admin Security tab.
 
-    Stores request metadata only (IP, path, status, user agent, the email typed
-    into login/sign-up). Never request bodies or passwords. Kept for 90 days.
+    Stores request metadata only (IP, path, status, user agent), never request
+    bodies. Kept for 90 days.
     """
     __tablename__ = "security_events"
 

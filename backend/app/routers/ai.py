@@ -8,10 +8,10 @@ from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.database import get_db, SessionLocal
-from app.dependencies import get_current_user_id
+from app.dependencies import get_current_user, get_current_user_id, require_ai
 from app.models.planning import DailyTask, WeeklyPriority, MonthlyFocus, PlanningNote
 from app.models.habits import Habit, HabitEntry
-from app.models.tracking import MoodEntry, WeeklyAIReview
+from app.models.tracking import WeeklyAIReview
 from app.models.chat import Conversation, ChatMessage
 from app.models.user import User
 from app.schemas.tracking import WeeklyAIReviewOut
@@ -22,6 +22,7 @@ from app.schemas.chat import (
     ChatResponse,
 )
 from app.services.ai_service import (
+    available,
     generate_motivational_message,
     generate_weekly_review,
     stream_weekly_review,
@@ -38,12 +39,13 @@ router = APIRouter(prefix="/ai", tags=["ai"])
 async def motivational_message(
     ai: bool = True,
     lang: str = "en",
-    _user_id: uuid.UUID = Depends(get_current_user_id),
+    user: User = Depends(get_current_user),
 ):
-    if not ai:
-        return {"message": get_local_message(), "source": "local"}
-    message = await generate_motivational_message(lang)
-    return {"message": message, "source": "ai"}
+    if ai and user.ai_enabled and available():
+        message = await generate_motivational_message(lang)
+        if message:
+            return {"message": message, "source": "ai"}
+    return {"message": get_local_message(lang), "source": "local"}
 
 
 class ParseTaskRequest(BaseModel):
@@ -53,7 +55,7 @@ class ParseTaskRequest(BaseModel):
 @router.post("/parse-task")
 async def parse_task(
     body: ParseTaskRequest,
-    _user_id: uuid.UUID = Depends(get_current_user_id),
+    _user_id: uuid.UUID = Depends(require_ai),
 ):
     result = await parse_natural_language_task(body.text)
     return result
@@ -182,7 +184,7 @@ def _compose_ai_content(content: str, attachments: list[dict]) -> str:
 async def chat(
     req: ChatRequest,
     db: Session = Depends(get_db),
-    user_id: uuid.UUID = Depends(get_current_user_id),
+    user_id: uuid.UUID = Depends(require_ai),
 ):
     content = (req.content or "").strip()
     attachments = [a.model_dump() for a in req.attachments]
@@ -233,6 +235,10 @@ async def chat(
         use_external=bool(user and user.is_admin),
     )
 
+    if not _still_exists(db, user_id):
+        db.rollback()
+        raise HTTPException(401, "User not found")
+
     # Persist the assistant's reply (with its suggestions).
     db.add(ChatMessage(
         user_id=user_id,
@@ -278,13 +284,6 @@ def _week_data(db: Session, user_id: uuid.UUID) -> tuple[int, int, dict]:
         WeeklyPriority.is_deleted == False,
     ).all()
 
-    mood_entries = db.query(MoodEntry).filter(
-        MoodEntry.user_id == user_id,
-        MoodEntry.entry_date >= week_start,
-        MoodEntry.entry_date <= review_end,
-        MoodEntry.is_deleted == False,
-    ).all()
-
     habits = db.query(Habit).filter(
         Habit.user_id == user_id,
         Habit.is_active == True,
@@ -305,8 +304,6 @@ def _week_data(db: Session, user_id: uuid.UUID) -> tuple[int, int, dict]:
         "completed_task_titles": [t.title for t in tasks if t.is_completed],
         "pending_task_titles": [t.title for t in tasks if not t.is_completed],
         "priorities": [p.title for p in priorities],
-        "avg_mood": round(sum(m.mood_score for m in mood_entries) / len(mood_entries), 1) if mood_entries else None,
-        "avg_energy": round(sum(m.energy_score for m in mood_entries) / len(mood_entries), 1) if mood_entries else None,
         "active_habits": [h.name for h in habits],
         "habit_completions": len(habit_entries),
     }
@@ -318,8 +315,9 @@ def _first_name(db: Session, user_id: uuid.UUID) -> str | None:
     return name.split()[0] if name else None
 
 
-def _model_used() -> str:
-    return settings.ollama_model if (settings.ai_provider or "").lower() == "ollama" else "gemini-2.5-flash-lite"
+def _still_exists(db: Session, user_id: uuid.UUID) -> bool:
+    """A model answer can take a minute; the account may have been deleted meanwhile."""
+    return db.query(User.id).filter(User.id == user_id).first() is not None
 
 
 def _save_review(db: Session, user_id: uuid.UUID, year: int, week: int, content: str) -> WeeklyAIReview:
@@ -333,7 +331,7 @@ def _save_review(db: Session, user_id: uuid.UUID, year: int, week: int, content:
 
     if review:
         review.content = content
-        review.model_used = _model_used()
+        review.model_used = settings.ollama_model
         review.created_at = func.now()  # reflect the latest generation time
     else:
         review = WeeklyAIReview(
@@ -341,7 +339,7 @@ def _save_review(db: Session, user_id: uuid.UUID, year: int, week: int, content:
             year=year,
             week_number=week,
             content=content,
-            model_used=_model_used(),
+            model_used=settings.ollama_model,
         )
         db.add(review)
     db.commit()
@@ -353,11 +351,15 @@ def _save_review(db: Session, user_id: uuid.UUID, year: int, week: int, content:
 async def generate_review(
     body: dict = {},
     db: Session = Depends(get_db),
-    user_id: uuid.UUID = Depends(get_current_user_id),
+    user_id: uuid.UUID = Depends(require_ai),
 ):
     year, week, week_data = _week_data(db, user_id)
     language = (body.get("language") or "en") if isinstance(body, dict) else "en"
     content = await generate_weekly_review(week_data, language, _first_name(db, user_id))
+    if not content:
+        raise HTTPException(503, "ai_unavailable")
+    if not _still_exists(db, user_id):
+        raise HTTPException(401, "User not found")
     return _save_review(db, user_id, year, week, content)
 
 
@@ -365,7 +367,7 @@ async def generate_review(
 async def stream_review(
     body: dict = {},
     db: Session = Depends(get_db),
-    user_id: uuid.UUID = Depends(get_current_user_id),
+    user_id: uuid.UUID = Depends(require_ai),
 ):
     """Same as /weekly-review, but streams plain text while the model writes.
     The cleaned text is saved when generation finishes; clients re-fetch it."""
@@ -382,7 +384,8 @@ async def stream_review(
         if content:
             # The request's session may already be closed while streaming; use a fresh one.
             with SessionLocal() as s:
-                _save_review(s, user_id, year, week, content)
+                if _still_exists(s, user_id):
+                    _save_review(s, user_id, year, week, content)
 
     return StreamingResponse(
         gen(),

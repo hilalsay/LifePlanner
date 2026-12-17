@@ -4,6 +4,7 @@ import { X, Star, Trash2, BookOpen, Loader2, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { trackingApi, fetchBookCover, type BookEntry } from "@/lib/api";
 import { useI18n } from "@/contexts/LanguageContext";
+import { imageSrc } from "@/lib/images";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 
 // Renders a cover image, falling back to a book icon when there's no URL
@@ -22,16 +23,16 @@ export function BookCover({
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [url]);
 
-  if (!url || failed) {
+  // Older saved covers asked Google for zoom=2, which shows an English
+  // "image not available" picture when that size doesn't exist.
+  const src = imageSrc(url?.includes("books.google") ? url.replace("zoom=2", "zoom=1").replace("&edge=curl", "") : url);
+  if (!src || failed) {
     return (
       <div className={`flex items-center justify-center bg-muted ${className ?? ""}`}>
         <BookOpen className={iconClassName ?? "h-5 w-5 text-muted-foreground/40"} />
       </div>
     );
   }
-  // Older saved covers asked Google for zoom=2, which shows an English
-  // "image not available" picture when that size doesn't exist.
-  const src = url.includes("books.google") ? url.replace("zoom=2", "zoom=1").replace("&edge=curl", "") : url;
   return (
     <img
       src={src}

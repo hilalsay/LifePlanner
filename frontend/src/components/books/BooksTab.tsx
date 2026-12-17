@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { trackingApi, searchGoogleBooks, type BookEntry, type GoogleBookResult } from "@/lib/api";
 import { BookDetailModal, StatusPill, BookCover } from "./BookDetailModal";
+import { imageSrc } from "@/lib/images";
 import { useI18n } from "@/contexts/LanguageContext";
 
 function MiniStars({ rating }: { rating?: number }) {
@@ -101,7 +102,7 @@ export function BooksTab() {
     setShowDropdown(false);
   };
 
-  const hasThumbnail = !!selectedResult?.cover_url && !showDropdown;
+  const hasThumbnail = !!imageSrc(selectedResult?.cover_url) && !showDropdown;
 
   return (
     <>
@@ -162,7 +163,7 @@ export function BooksTab() {
                 {/* Selected cover preview */}
                 {hasThumbnail && (
                   <div className="absolute left-2 top-1/2 -translate-y-1/2 h-6 w-4 rounded overflow-hidden pointer-events-none">
-                    <img src={selectedResult!.cover_url} alt="" className="h-full w-full object-cover" />
+                    <img src={imageSrc(selectedResult!.cover_url)} alt="" className="h-full w-full object-cover" />
                   </div>
                 )}
               </div>

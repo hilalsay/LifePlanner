@@ -45,7 +45,7 @@ def db():
 @pytest.fixture
 def make_client(db):
     def make(email="a@example.com"):
-        user = User(id=uuid.uuid4(), email=email, provider="email")
+        user = User(id=uuid.uuid4(), email=email, provider="google", provider_id=f"g-{email}", email_verified=True)
         db.add(user)
         db.commit()
         c = TestClient(app)

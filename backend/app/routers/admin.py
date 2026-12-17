@@ -16,6 +16,7 @@ from app.services import security_log
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 # (key, table, extra WHERE) — what each user has created, by feature.
+# Mood and health are left out on purpose: who keeps such records is nobody else's business.
 CONTENT: list[tuple[str, str, str]] = [
     ("tasks", "daily_tasks", ""),
     ("weekly", "weekly_priorities", ""),
@@ -25,8 +26,6 @@ CONTENT: list[tuple[str, str, str]] = [
     ("notes", "planning_notes", ""),
     ("habits", "habits", ""),
     ("habit_checkins", "habit_entries", "AND completed"),
-    ("mood", "mood_entries", ""),
-    ("health", "health_entries", ""),
     ("reading", "book_entries", ""),
     ("ai_conversations", "conversations", ""),
     ("ai_messages", "chat_messages", "AND role = 'user'"),
@@ -93,7 +92,7 @@ def overview(days: int = Query(30, ge=1, le=365), _: User = Depends(require_admi
     """), {"since": since}).all()
     features = db.execute(text("""
         SELECT feature, count(DISTINCT user_id), sum(views), sum(actions)
-        FROM user_activity WHERE day >= :since GROUP BY feature
+        FROM user_activity WHERE day >= :since AND feature NOT IN ('mood', 'health') GROUP BY feature
         ORDER BY count(DISTINCT user_id) DESC, sum(actions) DESC
     """), {"since": since}).all()
     tracking_since = db.execute(text("SELECT min(day) FROM user_activity")).scalar()
@@ -151,7 +150,7 @@ def list_users(days: int = Query(30, ge=1, le=365), _: User = Depends(require_ad
         uid: feature
         for uid, feature in db.execute(text("""
             SELECT DISTINCT ON (user_id) user_id, feature FROM user_activity
-            WHERE day >= :since AND feature <> 'app_open'
+            WHERE day >= :since AND feature NOT IN ('app_open', 'mood', 'health')
             GROUP BY user_id, feature ORDER BY user_id, sum(actions + views) DESC
         """), {"since": since}).all()
     }
@@ -190,7 +189,7 @@ def user_detail(user_id: uuid.UUID, days: int = Query(30, ge=1, le=365), _: User
     content = _content_by_user(db, since, user_id).get(user_id, {})
     features = db.execute(text("""
         SELECT feature, count(DISTINCT day), sum(views), sum(actions), max(day)
-        FROM user_activity WHERE user_id = :uid AND day >= :since
+        FROM user_activity WHERE user_id = :uid AND day >= :since AND feature NOT IN ('mood', 'health')
         GROUP BY feature ORDER BY sum(actions + views) DESC
     """), {"uid": user_id, "since": since}).all()
     daily = {
@@ -311,7 +310,7 @@ def security_overview(
 
     # Many sign-ups from one IP is how the Nov 11 probe started.
     signup_bursts = [
-        {"ip": r[0], "signups": r[1], "emails": r[2][:20], "first": r[3], "last": r[4]}
+        {"ip": r[0], "signups": r[1], "emails": [e for e in r[2] if e][:20], "first": r[3], "last": r[4]}
         for r in db.execute(text("""
             SELECT ip, count(*), array_agg(email ORDER BY created_at), min(created_at), max(created_at)
             FROM security_events WHERE kind = 'signup' AND created_at >= :since

@@ -10,6 +10,7 @@ class User(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    # Left from the former e-mail sign-in; cleared at the first Google sign-in.
     password_hash: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     provider: Mapped[str] = mapped_column(String(20), default="email")
     provider_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
@@ -19,6 +20,8 @@ class User(Base):
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # Admin/debug flag: may use the external LLM API (see settings.external_ai_*)
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # The user switched the AI features on in Settings (off by default).
+    ai_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
