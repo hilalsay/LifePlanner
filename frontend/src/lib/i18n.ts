@@ -401,6 +401,8 @@ const en: Dict = {
   "goalDetail.milestonesHelp": "Break this goal into monthly steps. Each milestone links to your Month view.",
   "goalDetail.noMilestones": "No milestones yet — add one below.",
   "goalDetail.addMilestone": "Add milestone",
+  "goalDetail.milestoneMonth": "Milestone month",
+  "goalDetail.milestoneYear": "Milestone year",
   "goalDetail.milestonePlaceholder": "Milestone title...",
 
   // Motivational banner
@@ -898,6 +900,8 @@ const tr: Dict = {
   "goalDetail.milestonesHelp": "Bu hedefi aylık adımlara böl. Her kilometre taşı Ay görünümüne bağlanır.",
   "goalDetail.noMilestones": "Henüz kilometre taşı yok — aşağıdan ekle.",
   "goalDetail.addMilestone": "Kilometre taşı ekle",
+  "goalDetail.milestoneMonth": "Kilometre taşının ayı",
+  "goalDetail.milestoneYear": "Kilometre taşının yılı",
   "goalDetail.milestonePlaceholder": "Kilometre taşı başlığı...",
 
   // Motivational banner

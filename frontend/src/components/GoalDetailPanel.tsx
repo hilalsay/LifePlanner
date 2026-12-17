@@ -1,10 +1,11 @@
 import { createPortal } from "react-dom";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { X, Plus, Trash2, Calendar, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { planningApi, type YearlyGoal, type LifeArea, type MonthlyFocus } from "@/lib/api";
 import { useI18n } from "@/contexts/LanguageContext";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { dateLocale } from "@/lib/dateLocale";
 import { format } from "date-fns";
 
@@ -51,12 +52,8 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
     }).catch(console.error);
   }, [goal.id, goal.year]);
 
-  // Close on Escape
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [onClose]);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(panelRef, onClose);
 
   const mark = () => setDirty(true);
 
@@ -109,8 +106,8 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
       />
 
       {/* panel */}
-      <div role="dialog" aria-modal="true" aria-label={goal.title}
-        className="fixed inset-y-0 right-0 z-50 flex h-[100dvh] w-full flex-col border-l bg-background shadow-2xl md:max-w-md">
+      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={goal.title}
+        className="fixed inset-y-0 right-0 z-50 flex h-[100dvh] w-full flex-col border-l bg-background shadow-2xl outline-none md:max-w-md">
         {/* header */}
         <div className="flex items-center justify-between border-b px-5 py-4">
           <div className="flex items-center gap-2">
@@ -142,8 +139,9 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
 
           {/* Title */}
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-muted-foreground">{t("goalDetail.titleLabel")}</label>
+            <label htmlFor="goal-title" className="text-sm font-medium text-muted-foreground">{t("goalDetail.titleLabel")}</label>
             <input
+              id="goal-title"
               type="text"
               value={title}
               onChange={(e) => { setTitle(e.target.value); mark(); }}
@@ -153,8 +151,9 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
 
           {/* Description */}
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-muted-foreground">{t("goalDetail.notes")}</label>
+            <label htmlFor="goal-notes" className="text-sm font-medium text-muted-foreground">{t("goalDetail.notes")}</label>
             <textarea
+              id="goal-notes"
               value={description}
               onChange={(e) => { setDescription(e.target.value); mark(); }}
               rows={3}
@@ -166,12 +165,13 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
           {/* Progress */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+              <label htmlFor="goal-progress" className="text-sm font-medium text-muted-foreground flex items-center gap-1">
                 <TrendingUp className="h-3 w-3" /> {t("goalDetail.progress")}
               </label>
               <span className="text-sm font-bold tabular-nums">{progressRounded}%</span>
             </div>
             <input
+              id="goal-progress"
               type="range"
               min={0}
               max={100}
@@ -191,8 +191,9 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
           {/* Status & Target Date */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-muted-foreground">{t("goalDetail.status")}</label>
+              <label htmlFor="goal-status" className="text-sm font-medium text-muted-foreground">{t("goalDetail.status")}</label>
               <select
+                id="goal-status"
                 value={status}
                 onChange={(e) => { setStatus(e.target.value); mark(); }}
                 className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
@@ -205,10 +206,11 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+              <label htmlFor="goal-deadline" className="text-sm font-medium text-muted-foreground flex items-center gap-1">
                 <Calendar className="h-3 w-3" /> {t("goalDetail.targetDate")}
               </label>
               <input
+                id="goal-deadline"
                 type="date"
                 value={deadline}
                 onChange={(e) => { setDeadline(e.target.value); mark(); }}
@@ -219,8 +221,9 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
 
           {/* Life Area */}
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-muted-foreground">{t("goalDetail.lifeArea")}</label>
+            <label htmlFor="goal-area" className="text-sm font-medium text-muted-foreground">{t("goalDetail.lifeArea")}</label>
             <select
+              id="goal-area"
               value={areaId}
               onChange={(e) => { setAreaId(e.target.value); mark(); }}
               className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
@@ -289,6 +292,7 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
               <p className="text-xs font-medium text-muted-foreground">{t("goalDetail.addMilestone")}</p>
               <div className="flex gap-2">
                 <select
+                  aria-label={t("goalDetail.milestoneMonth")}
                   value={newFocusMonth}
                   onChange={(e) => setNewFocusMonth(Number(e.target.value))}
                   className="rounded-md border bg-background px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-ring"
@@ -298,6 +302,7 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
                   ))}
                 </select>
                 <select
+                  aria-label={t("goalDetail.milestoneYear")}
                   value={newFocusYear}
                   onChange={(e) => setNewFocusYear(Number(e.target.value))}
                   className="rounded-md border bg-background px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-ring"
@@ -308,6 +313,7 @@ export function GoalDetailPanel({ goal, areas, onClose, onUpdate }: Props) {
                 </select>
                 <input
                   type="text"
+                  aria-label={t("goalDetail.addMilestone")}
                   value={newFocusTitle}
                   onChange={(e) => setNewFocusTitle(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && addFocus()}

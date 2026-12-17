@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Plus, Flame, MoreVertical, Pencil, Trash2, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { format, subDays, addDays, isAfter, startOfDay, startOfWeek } from "date-fns";
@@ -8,6 +8,7 @@ import { habitsApi, type Habit, type HabitEntry } from "@/lib/api";
 import { toDateString } from "@/lib/utils";
 import { setChatDragItem } from "@/lib/dragItem";
 import { useI18n } from "@/contexts/LanguageContext";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { dateLocale } from "@/lib/dateLocale";
 
 export function HabitTracker() {
@@ -17,7 +18,7 @@ export function HabitTracker() {
   const [entries, setEntries] = useState<HabitEntry[]>([]);
   const [streaks, setStreaks] = useState<Record<string, number>>({});
   const [newName, setNewName] = useState("");
-  const [menu, setMenu] = useState<{ habit: Habit; top: number; right: number } | null>(null);
+  const [menu, setMenu] = useState<{ habit: Habit; top: number; right: number; trigger: HTMLElement } | null>(null);
   const [editing, setEditing] = useState<Habit | null>(null);
   const [deleting, setDeleting] = useState<Habit | null>(null);
 
@@ -37,7 +38,11 @@ export function HabitTracker() {
   useEffect(() => {
     if (!menu) return;
     const close = () => setMenu(null);
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      close();
+      menu.trigger.focus();
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", close);
     document.getElementById("main")?.addEventListener("scroll", close);
@@ -214,8 +219,9 @@ export function HabitTracker() {
                         aria-haspopup="menu"
                         aria-expanded={menu?.habit.id === habit.id}
                         onClick={(e) => {
-                          const r = e.currentTarget.getBoundingClientRect();
-                          setMenu((m) => (m?.habit.id === habit.id ? null : { habit, top: r.bottom + 4, right: window.innerWidth - r.right }));
+                          const trigger = e.currentTarget;
+                          const r = trigger.getBoundingClientRect();
+                          setMenu((m) => (m?.habit.id === habit.id ? null : { habit, top: r.bottom + 4, right: window.innerWidth - r.right, trigger }));
                         }}
                         className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                         title={t("habits.options")}
@@ -256,14 +262,15 @@ export function HabitTracker() {
             <button
               role="menuitem"
               autoFocus
-              onClick={() => { setEditing(menu.habit); setMenu(null); }}
+              // Focus the trigger first: the dialog returns focus there when it closes.
+              onClick={() => { menu.trigger.focus(); setEditing(menu.habit); setMenu(null); }}
               className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
             >
               <Pencil className="h-3.5 w-3.5" aria-hidden /> {t("habits.edit")}
             </button>
             <button
               role="menuitem"
-              onClick={() => { setDeleting(menu.habit); setMenu(null); }}
+              onClick={() => { menu.trigger.focus(); setDeleting(menu.habit); setMenu(null); }}
               className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-danger hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden /> {t("habits.delete")}
@@ -315,6 +322,8 @@ function HabitEditModal({
   const [target, setTarget] = useState(habit.target_count);
   const [color, setColor] = useState(habit.color);
   const [saving, setSaving] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, onClose);
 
   const save = async () => {
     if (!name.trim()) return;
@@ -336,11 +345,16 @@ function HabitEditModal({
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <div
-        className="w-full max-w-sm rounded-xl border bg-card p-4 shadow-xl"
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="habit-edit-title"
+        className="w-full max-w-sm rounded-xl border bg-card p-4 shadow-xl outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="font-semibold">{t("habits.editTitle")}</h3>
+          <h3 id="habit-edit-title" className="font-semibold">{t("habits.editTitle")}</h3>
           <button aria-label={t("common.close")} onClick={onClose} className="rounded-md p-1 text-muted-foreground hover:bg-muted">
             <X className="h-4 w-4" />
           </button>
@@ -348,8 +362,9 @@ function HabitEditModal({
 
         <div className="space-y-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">{t("habits.name")}</label>
+            <label htmlFor="habit-name" className="mb-1 block text-xs font-medium text-muted-foreground">{t("habits.name")}</label>
             <input
+              id="habit-name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -358,8 +373,9 @@ function HabitEditModal({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">{t("habits.description")}</label>
+            <label htmlFor="habit-description" className="mb-1 block text-xs font-medium text-muted-foreground">{t("habits.description")}</label>
             <input
+              id="habit-description"
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -369,8 +385,9 @@ function HabitEditModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">{t("habits.frequency")}</label>
+              <label htmlFor="habit-frequency" className="mb-1 block text-xs font-medium text-muted-foreground">{t("habits.frequency")}</label>
               <select
+                id="habit-frequency"
                 value={frequency}
                 onChange={(e) => setFrequency(e.target.value)}
                 className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
@@ -380,8 +397,9 @@ function HabitEditModal({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">{t("habits.target")}</label>
+              <label htmlFor="habit-target" className="mb-1 block text-xs font-medium text-muted-foreground">{t("habits.target")}</label>
               <input
+                id="habit-target"
                 type="number"
                 min={1}
                 value={target}
@@ -392,8 +410,9 @@ function HabitEditModal({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">{t("habits.color")}</label>
+            <label htmlFor="habit-color" className="mb-1 block text-xs font-medium text-muted-foreground">{t("habits.color")}</label>
             <input
+              id="habit-color"
               type="color"
               value={color}
               onChange={(e) => setColor(e.target.value)}
@@ -426,17 +445,26 @@ function ConfirmDeleteModal({
 }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  useDialogFocus(dialogRef, onCancel, { initialFocus: cancelRef });
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClick={onCancel}>
       <div
-        className="w-full max-w-sm rounded-xl border bg-card p-4 shadow-xl"
+        ref={dialogRef}
+        tabIndex={-1}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="habit-delete-title"
+        aria-describedby="habit-delete-body"
+        className="w-full max-w-sm rounded-xl border bg-card p-4 shadow-xl outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="font-semibold">{t("habits.deleteTitle")}</h3>
-        <p className="mt-2 text-sm text-muted-foreground">{t("habits.deleteBody", { name: habit.name })}</p>
+        <h3 id="habit-delete-title" className="font-semibold">{t("habits.deleteTitle")}</h3>
+        <p id="habit-delete-body" className="mt-2 text-sm text-muted-foreground">{t("habits.deleteBody", { name: habit.name })}</p>
         <div className="mt-5 flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={onCancel}>
+          <Button ref={cancelRef} variant="outline" size="sm" onClick={onCancel}>
             {t("habits.cancel")}
           </Button>
           <Button

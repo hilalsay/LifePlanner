@@ -198,16 +198,18 @@ export function MonthCalendar({ month }: { month: Date }) {
                   isSelected
                     ? `ring-1 ring-inset ring-primary ${moodBg ? "" : "bg-primary/10"}`
                     : ""
-                } ${!isCurrentMonth ? "opacity-30" : ""}`}
+                }`}
               >
                 <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-full text-xs font-medium leading-none ${
-                    isToday ? "bg-primary text-primary-foreground" : ""
+                  className={`flex h-5 w-5 items-center justify-center rounded-full text-xs leading-none ${
+                    isToday
+                      ? "bg-primary font-medium text-primary-foreground"
+                      : isCurrentMonth ? "font-medium" : "text-muted-foreground"
                   }`}
                 >
                   {day}
                 </span>
-                <span className="h-4 text-sm leading-none" aria-hidden>
+                <span className={`h-4 text-sm leading-none ${isCurrentMonth ? "" : "opacity-40"}`} aria-hidden>
                   {moodLevel ? moodLevel.emoji : ""}
                 </span>
                 <span className="flex h-1.5 items-center gap-0.5" aria-hidden>

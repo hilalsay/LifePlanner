@@ -4,6 +4,7 @@ import { X, Star, Trash2, BookOpen, Loader2, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { trackingApi, fetchBookCover, type BookEntry } from "@/lib/api";
 import { useI18n } from "@/contexts/LanguageContext";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 
 // Renders a cover image, falling back to a book icon when there's no URL
 // or the image fails to load.
@@ -123,11 +124,8 @@ export function BookDetailModal({ book, onClose, onUpdated, onDeleted }: Props) 
     return () => { document.body.style.overflow = prev; };
   }, []);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, onClose);
 
   // Reset confirm-delete if the book changes while the modal is open
   useEffect(() => { setConfirmDelete(false); }, [book.id]);
@@ -203,7 +201,7 @@ export function BookDetailModal({ book, onClose, onUpdated, onDeleted }: Props) 
   const labelCls = "text-xs font-medium text-muted-foreground mb-1 block";
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[60] flex flex-col">
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[60] flex flex-col outline-none">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
 
       <div className="relative mt-auto sm:m-auto sm:w-full sm:max-w-lg flex flex-col max-h-[92dvh] rounded-t-2xl sm:rounded-2xl bg-background shadow-2xl overflow-hidden">
@@ -264,40 +262,40 @@ export function BookDetailModal({ book, onClose, onUpdated, onDeleted }: Props) 
           {/* Title / Author / Genre */}
           <div className="space-y-3">
             <div>
-              <label className={labelCls}>{t("tracking.bookTitle")}</label>
-              <input value={title} onChange={(e) => handleTitleChange(e.target.value)} className={inputCls} />
+              <label htmlFor="book-title" className={labelCls}>{t("tracking.bookTitle")}</label>
+              <input id="book-title" value={title} onChange={(e) => handleTitleChange(e.target.value)} className={inputCls} />
             </div>
             <div>
-              <label className={labelCls}>{t("tracking.bookAuthor")}</label>
-              <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder={t("tracking.bookAuthorPlaceholder")} className={inputCls} />
+              <label htmlFor="book-author" className={labelCls}>{t("tracking.bookAuthor")}</label>
+              <input id="book-author" value={author} onChange={(e) => setAuthor(e.target.value)} placeholder={t("tracking.bookAuthorPlaceholder")} className={inputCls} />
             </div>
             <div>
-              <label className={labelCls}>{t("tracking.bookGenre")}</label>
-              <input value={genre} onChange={(e) => setGenre(e.target.value)} placeholder={t("tracking.bookGenrePlaceholder")} className={inputCls} />
+              <label htmlFor="book-genre" className={labelCls}>{t("tracking.bookGenre")}</label>
+              <input id="book-genre" value={genre} onChange={(e) => setGenre(e.target.value)} placeholder={t("tracking.bookGenrePlaceholder")} className={inputCls} />
             </div>
           </div>
 
           {/* Dates */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={labelCls}>{t("tracking.bookStartDate")}</label>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={inputCls} />
+              <label htmlFor="book-start-date" className={labelCls}>{t("tracking.bookStartDate")}</label>
+              <input id="book-start-date" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={inputCls} />
             </div>
             <div>
-              <label className={labelCls}>{t("tracking.bookEndDate")}</label>
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={inputCls} />
+              <label htmlFor="book-end-date" className={labelCls}>{t("tracking.bookEndDate")}</label>
+              <input id="book-end-date" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={inputCls} />
             </div>
           </div>
 
           {/* Pages */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={labelCls}>{t("tracking.bookCurrentPage")}</label>
-              <input type="number" min={0} value={currentPage} onChange={(e) => setCurrentPage(e.target.value)} placeholder="0" className={inputCls} />
+              <label htmlFor="book-current-page" className={labelCls}>{t("tracking.bookCurrentPage")}</label>
+              <input id="book-current-page" type="number" min={0} value={currentPage} onChange={(e) => setCurrentPage(e.target.value)} placeholder="0" className={inputCls} />
             </div>
             <div>
-              <label className={labelCls}>{t("tracking.bookTotalPages")}</label>
-              <input type="number" min={0} value={totalPages} onChange={(e) => setTotalPages(e.target.value)} placeholder="0" className={inputCls} />
+              <label htmlFor="book-total-pages" className={labelCls}>{t("tracking.bookTotalPages")}</label>
+              <input id="book-total-pages" type="number" min={0} value={totalPages} onChange={(e) => setTotalPages(e.target.value)} placeholder="0" className={inputCls} />
             </div>
           </div>
 
@@ -317,13 +315,13 @@ export function BookDetailModal({ book, onClose, onUpdated, onDeleted }: Props) 
             </div>
 
             <div>
-              <label className={labelCls}>{t("tracking.bookReviewText")}</label>
-              <textarea value={review} onChange={(e) => setReview(e.target.value)} placeholder={t("tracking.bookReviewPlaceholder")} rows={4} className={`${inputCls} resize-none`} />
+              <label htmlFor="book-review-text" className={labelCls}>{t("tracking.bookReviewText")}</label>
+              <textarea id="book-review-text" value={review} onChange={(e) => setReview(e.target.value)} placeholder={t("tracking.bookReviewPlaceholder")} rows={4} className={`${inputCls} resize-none`} />
             </div>
 
             <div>
-              <label className={labelCls}>{t("tracking.myNotes")}</label>
-              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("tracking.myNotesPlaceholder")} rows={3} className={`${inputCls} resize-none`} />
+              <label htmlFor="book-my-notes" className={labelCls}>{t("tracking.myNotes")}</label>
+              <textarea id="book-my-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("tracking.myNotesPlaceholder")} rows={3} className={`${inputCls} resize-none`} />
             </div>
           </div>
         </div>

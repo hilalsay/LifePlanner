@@ -352,15 +352,24 @@ export function WeekView() {
                 }`}
               >
                 <div className="flex items-center gap-3">
+                  {/* 40px hit area around a 20px circle */}
                   <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={p.is_completed}
+                    aria-label={p.title}
                     onClick={() => toggle(p)}
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                      p.is_completed
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-muted-foreground hover:border-primary"
-                    }`}
+                    className="group/check -m-2.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
                   >
-                    {p.is_completed && <Check className="h-3 w-3" />}
+                    <span
+                      className={`flex h-5 w-5 items-center justify-center rounded-full border-2 transition-colors ${
+                        p.is_completed
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-muted-foreground group-hover/check:border-primary"
+                      }`}
+                    >
+                      {p.is_completed && <Check className="h-3 w-3" aria-hidden />}
+                    </span>
                   </button>
 
                   <span className={`flex-1 text-sm ${p.is_completed ? "line-through text-muted-foreground" : ""}`}>

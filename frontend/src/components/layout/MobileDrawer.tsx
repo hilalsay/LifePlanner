@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/contexts/LanguageContext";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { SidebarContent } from "./Sidebar";
 import { LanguageToggle } from "@/components/LanguageToggle";
 
@@ -18,25 +19,24 @@ export function MobileDrawer({ open, onClose }: MobileDrawerProps) {
   const { t } = useI18n();
   const closeRef = useRef<HTMLButtonElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
 
   // `inert` keeps the off-screen drawer out of the tab order (React 18 has no prop for it).
   useEffect(() => {
     rootRef.current?.toggleAttribute("inert", !open);
   }, [open]);
 
-  // Lock body scroll, move focus into the drawer, and close on Escape.
+  useDialogFocus(panelRef, onClose, { active: open, initialFocus: closeRef });
+
+  // Lock body scroll while open.
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return (
     <div className="md:hidden" aria-hidden={!open} ref={rootRef}>
@@ -51,8 +51,11 @@ export function MobileDrawer({ open, onClose }: MobileDrawerProps) {
 
       {/* Drawer panel */}
       <aside
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
+        aria-label={t("nav.menu")}
+        tabIndex={-1}
         className={cn(
           "fixed inset-y-0 left-0 z-[60] flex w-72 max-w-[82%] flex-col border-r bg-card shadow-lg",
           "transition-transform duration-200 ease-out",

@@ -198,13 +198,9 @@ export function VisionBoard() {
                   {t("common.completedCount", { done: visibleGoals.filter((g) => g.status === "completed").length, total: visibleGoals.length })}
                 </span>
                 {selectedArea && (
-                  <Badge
-                    variant="outline"
-                    className="cursor-pointer"
-                    onClick={() => setSelectedArea(null)}
-                  >
+                  <Button variant="outline" size="sm" onClick={() => setSelectedArea(null)}>
                     {t("vision.clearFilter")}
-                  </Badge>
+                  </Button>
                 )}
               </div>
             </div>
@@ -213,7 +209,7 @@ export function VisionBoard() {
             {visibleGoals.map((g) => {
               const area = areas.find((a) => a.id === g.life_area_id);
               return (
-                <div key={g.id} className="group flex items-center gap-3 py-2">
+                <div key={g.id} className="group flex flex-wrap items-center gap-x-3 py-2 sm:flex-nowrap">
                   <button
                     type="button"
                     role="checkbox"
@@ -239,14 +235,14 @@ export function VisionBoard() {
                           if (e.key === "Enter") saveGoalEdit(g.id);
                           if (e.key === "Escape") setEditingGoalId(null);
                         }}
-                        className="flex-1 rounded border bg-background px-2 py-0.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+                        className="min-w-0 flex-1 rounded border bg-background px-2 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                       />
-                      <button aria-label={t("common.save")} onClick={() => saveGoalEdit(g.id)} className="text-primary hover:opacity-70">
-                        <Check className="h-4 w-4" />
-                      </button>
-                      <button aria-label={t("common.close")} onClick={() => setEditingGoalId(null)} className="text-muted-foreground hover:opacity-70">
-                        <X className="h-4 w-4" />
-                      </button>
+                      <Button variant="ghost" size="icon" aria-label={t("common.save")} onClick={() => saveGoalEdit(g.id)} className="text-primary">
+                        <Check className="h-4 w-4" aria-hidden />
+                      </Button>
+                      <Button variant="subtle" size="icon" aria-label={t("common.close")} onClick={() => setEditingGoalId(null)}>
+                        <X className="h-4 w-4" aria-hidden />
+                      </Button>
                     </div>
                   ) : (
                     <>
@@ -277,36 +273,35 @@ export function VisionBoard() {
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
+                      {/* Phones: the actions get their own line, so the title keeps its width. */}
+                      <div className="flex shrink-0 basis-full items-center justify-end gap-1 sm:basis-auto">
                         {g.progress > 0 && (
                           <span className="text-xs text-muted-foreground tabular-nums">
                             {Math.round(g.progress)}%
                           </span>
                         )}
                         <div className="row-action flex items-center gap-1">
-                          <button aria-label={t("common.edit")}
+                          <Button variant="subtle" size="icon" aria-label={t("common.edit")}
                             onClick={() => { setEditingGoalId(g.id); setEditingGoalValue(g.title); }}
-                            className="text-muted-foreground hover:text-foreground"
                           >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button aria-label={t("common.delete")}
+                            <Pencil className="h-4 w-4" aria-hidden />
+                          </Button>
+                          <Button variant="subtle" size="icon" aria-label={t("common.delete")}
                             onClick={() => deleteGoal(g.id)}
-                            className="text-muted-foreground hover:text-danger"
+                            className="hover:text-danger"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                            <Trash2 className="h-4 w-4" aria-hidden />
+                          </Button>
                         </div>
                         <Badge variant={g.status === "completed" ? "secondary" : "outline"} className="text-xs">
                           {t(`status.${g.status}`)}
                         </Badge>
-                        <button aria-label={t("common.expand")}
+                        <Button variant="subtle" size="icon" aria-label={t("vision.viewDetails")}
                           onClick={() => setDetailGoal(g)}
-                          className="rounded p-0.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                           title={t("vision.viewDetails")}
                         >
-                          <ChevronRight className="h-4 w-4" />
-                        </button>
+                          <ChevronRight className="h-4 w-4" aria-hidden />
+                        </Button>
                       </div>
                     </>
                   )}

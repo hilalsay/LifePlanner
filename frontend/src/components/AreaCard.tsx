@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { Settings2, Trash2, Check, X } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import type { LifeArea, YearlyGoal } from "@/lib/api";
 import { useI18n } from "@/contexts/LanguageContext";
 
@@ -156,27 +157,40 @@ export function AreaCard({ area, goals, selected, onSelect, onUpdate, onDelete }
         ) : (
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={toggleActive}
-              className="h-3 w-3 shrink-0 rounded-full transition-transform hover:scale-125"
-              style={{ backgroundColor: area.color }}
+              className="group/dot -my-3 -ml-3.5 -mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
               title={area.is_active ? t("area.clickDeactivate") : t("area.clickActivate")} aria-label={area.is_active ? t("area.clickDeactivate") : t("area.clickActivate")}
-            />
-            <h3
-              className="flex-1 cursor-pointer truncate text-sm font-semibold"
-              onClick={onSelect}
             >
-              {area.name}
+              <span
+                className="h-3 w-3 rounded-full transition-transform group-hover/dot:scale-125"
+                style={{ backgroundColor: area.color }}
+                aria-hidden
+              />
+            </button>
+            <h3 className="min-w-0 flex-1 text-sm font-semibold">
+              <button
+                type="button"
+                aria-pressed={selected}
+                onClick={onSelect}
+                className="-my-3 flex h-10 w-full items-center text-left"
+              >
+                <span className="truncate">{area.name}</span>
+              </button>
             </h3>
             {inactive && (
               <Badge variant="outline" className="text-[11px] px-1.5 py-0">{t("area.inactive")}</Badge>
             )}
-            <button aria-label={t("nav.settings")}
-              onClick={(e) => { e.stopPropagation(); setEditing(true); }}
-              className="row-action text-muted-foreground hover:text-foreground"
+            <Button
+              variant="subtle"
+              size="icon"
+              aria-label={t("area.customize")}
               title={t("area.customize")}
+              onClick={(e) => { e.stopPropagation(); setEditing(true); }}
+              className="row-action -my-3 -mr-3 shrink-0"
             >
-              <Settings2 className="h-3.5 w-3.5" />
-            </button>
+              <Settings2 className="h-4 w-4" aria-hidden />
+            </Button>
           </div>
         )}
       </CardHeader>

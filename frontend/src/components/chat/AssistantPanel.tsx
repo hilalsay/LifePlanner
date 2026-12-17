@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { aiApi, planningApi, habitsApi, type Conversation } from "@/lib/api";
 import { hasChatDragItem, readChatDragItem, type DragItem, type DragItemKind } from "@/lib/dragItem";
 import { useI18n } from "@/contexts/LanguageContext";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { usePreferences } from "@/contexts/PreferencesContext";
 import {
   uid,
@@ -81,6 +82,8 @@ type Tab = "chat" | "plan";
 
 const COOLDOWN_SECONDS = 3;
 
+const OVERLAY_QUERY = "(max-width: 767px)";
+
 export function AssistantPanel({ open, onClose }: AssistantPanelProps) {
   const { t, lang } = useI18n();
   const { hideCompleted } = usePreferences();
@@ -112,6 +115,31 @@ export function AssistantPanel({ open, onClose }: AssistantPanelProps) {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+
+  // Below md the panel covers the page, so it is a modal window there. On wider
+  // screens it sits beside the page, and Tab may leave it.
+  const [overlay, setOverlay] = useState(() => window.matchMedia(OVERLAY_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(OVERLAY_QUERY);
+    const onChange = () => setOverlay(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  useDialogFocus(panelRef, onClose, { active: open && overlay });
+
+  // Beside the page: move focus to the message box on opening, and back on closing.
+  useEffect(() => {
+    if (!open || overlay) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const panel = panelRef.current;
+    inputRef.current?.focus();
+    return () => {
+      if (!document.activeElement || document.activeElement === document.body || panel?.contains(document.activeElement)) {
+        opener?.focus();
+      }
+    };
+  }, [open, overlay]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -372,6 +400,14 @@ export function AssistantPanel({ open, onClose }: AssistantPanelProps) {
       />
 
       <aside
+        ref={panelRef}
+        tabIndex={-1}
+        role={overlay ? "dialog" : undefined}
+        aria-modal={overlay || undefined}
+        aria-label={t("assistant.title")}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && !overlay && !e.nativeEvent.isComposing) onClose();
+        }}
         onDragOver={(e) => {
           if (!hasChatDragItem(e)) return;
           e.preventDefault();
@@ -384,8 +420,8 @@ export function AssistantPanel({ open, onClose }: AssistantPanelProps) {
         }}
         onDrop={handleDrop}
         className={cn(
-          "fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l bg-card shadow-xl md:max-w-sm",
-          "sm:relative sm:z-auto sm:w-[380px] sm:max-w-none sm:shadow-none"
+          "fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l bg-card shadow-xl outline-none sm:max-w-sm",
+          "md:relative md:z-auto md:w-[380px] md:max-w-none md:shadow-none"
         )}
       >
         {dragOver && (
