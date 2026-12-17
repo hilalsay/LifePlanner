@@ -1,147 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  ArrowRight, BookOpen, Calendar, CalendarDays, CalendarRange, Check, Clock, Flag,
-  Flame, Github, HeartPulse, Sparkles, Target,
-} from "lucide-react";
+import { LazyMotion } from "motion/react";
+import { ArrowRight, Check, Github } from "lucide-react";
+import { ChatDemo } from "@/components/landing/ChatDemo";
+import { FeatureCards } from "@/components/landing/FeatureCards";
+import { HeroDemo } from "@/components/landing/HeroDemo";
+import { Reveal, loadFeatures } from "@/components/landing/motion";
+import { ZoomStory } from "@/components/landing/ZoomStory";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 
 // Copy is English-only, like the rest of the public page.
-const LADDER = [
-  { Icon: Target, label: "Vision", text: "Life areas and the few goals that matter this year." },
-  { Icon: Calendar, label: "Month", text: "Monthly focuses that move each goal forward." },
-  { Icon: CalendarRange, label: "Week", text: "Priorities for the week, one tap from today's list." },
-  { Icon: CalendarDays, label: "Today", text: "Tasks, habits and a 30-second check-in." },
-] as const;
-
-const FEATURES = [
-  { Icon: CalendarDays, title: "Today, in one screen", text: "Type “Call Ali tomorrow 10am !high” and it's scheduled. Unfinished tasks from earlier in the week are one tap from today." },
-  { Icon: Flame, title: "Habits that stick", text: "Check off today's habits right next to your tasks. Streaks and a weekly grid show where you're consistent." },
-  { Icon: HeartPulse, title: "Daily check-in", text: "Mood, energy, sleep and water in a few taps. It saves as you go." },
-  { Icon: Calendar, title: "Month at a glance", text: "A calendar tinted by mood. Tap any day to see what you did and how you felt." },
-  { Icon: Target, title: "Vision board", text: "Group goals into life areas, break them into monthly milestones, and track progress." },
-  { Icon: BookOpen, title: "Reading list", text: "Search any book, track pages, rate it and keep your notes." },
-] as const;
-
-// ── Product mockups (static, built from the app's own tokens) ────────────────
-
-function TodayMockup() {
-  const tasks = [
-    { done: false, text: "Send the budget draft", meta: "Due 5:00 PM", tone: "text-warning", pri: "High", priCls: "bg-danger-soft text-danger" },
-    { done: false, text: "Read 30 pages of Deep Work", meta: "", tone: "", pri: "Medium", priCls: "bg-warning-soft text-warning" },
-    { done: true, text: "Morning run, 5 km", meta: "", tone: "", pri: "", priCls: "" },
-  ];
-  const habits = [
-    { name: "Meditate", done: true },
-    { name: "Read", done: true },
-    { name: "No sugar", done: false },
-  ];
-  return (
-    <div aria-hidden className="rounded-2xl border bg-card p-5 shadow-lg">
-      <p className="text-xs font-semibold text-primary">Friday <span className="ml-1 rounded-full bg-primary-soft px-2 py-0.5">Today</span></p>
-      <p className="mt-1 font-display text-2xl font-semibold">13 November</p>
-      <div className="mt-3 flex items-center justify-between text-xs">
-        <span className="font-medium">1 / 3 done</span>
-        <span className="text-muted-foreground">33%</span>
-      </div>
-      <div className="mt-1.5 h-1.5 rounded-full bg-secondary">
-        <div className="h-full w-1/3 rounded-full bg-primary" />
-      </div>
-
-      <div className="mt-4 rounded-xl border bg-background p-2.5">
-        <p className="text-sm">Dentist tomorrow 10am !high<span className="ml-0.5 inline-block h-4 w-px translate-y-0.5 animate-pulse bg-foreground" /></p>
-        <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
-          <span className="inline-flex items-center gap-1 rounded-full bg-info-soft px-2 py-0.5 text-info"><CalendarDays className="h-3 w-3" />Sat 14 Nov</span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-warning"><Clock className="h-3 w-3" />10:00</span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-danger-soft px-2 py-0.5 text-danger"><Flag className="h-3 w-3" />High</span>
-        </div>
-      </div>
-
-      <ul className="mt-3 space-y-1">
-        {tasks.map((t) => (
-          <li key={t.text} className="flex items-center gap-2.5 py-1.5">
-            <span className={cn(
-              "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2",
-              t.done ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/50",
-            )}>
-              {t.done && <Check className="h-3 w-3" strokeWidth={3} />}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className={cn("block truncate text-sm", t.done && "text-muted-foreground line-through")}>{t.text}</span>
-              {t.meta && <span className={cn("text-[11px] font-semibold", t.tone)}>{t.meta}</span>}
-            </span>
-            {t.pri && <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", t.priCls)}>{t.pri}</span>}
-          </li>
-        ))}
-      </ul>
-
-      <div className="mt-3 border-t pt-3">
-        <p className="mb-2 flex items-center gap-1 text-xs font-semibold"><Flame className="h-3.5 w-3.5 text-warning" />Habits · 2/3</p>
-        <div className="flex flex-wrap gap-1.5">
-          {habits.map((h) => (
-            <span key={h.name} className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
-              h.done ? "border-transparent bg-primary text-primary-foreground" : "bg-card",
-            )}>
-              {h.done && <Check className="h-3 w-3" strokeWidth={3} />}{h.name}
-            </span>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function AizenNote() {
-  return (
-    <div aria-hidden className="rounded-2xl border bg-card p-4 shadow-md">
-      <p className="flex items-center gap-2 text-sm font-semibold">
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-soft text-primary"><Sparkles className="h-3.5 w-3.5" /></span>
-        AIzen
-      </p>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-        The budget draft has slipped twice. You have a free hour before 5pm. Want me to block it?
-      </p>
-    </div>
-  );
-}
-
-function ChatMockup() {
-  const Bubble = ({ me, children }: { me?: boolean; children: React.ReactNode }) => (
-    <div className={cn("flex gap-2.5", me ? "justify-end" : "items-start")}>
-      {!me && (
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
-          <Sparkles className="h-3.5 w-3.5" />
-        </span>
-      )}
-      <p className={cn(
-        "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed",
-        me ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-tl-sm border bg-card",
-      )}>{children}</p>
-    </div>
-  );
-  return (
-    <div aria-hidden className="overflow-hidden rounded-2xl border bg-background shadow-lg">
-      <div className="flex items-center gap-2.5 border-b bg-card px-4 py-3">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-primary"><Sparkles className="h-4 w-4" /></span>
-        <div>
-          <p className="text-sm font-semibold">AIzen</p>
-          <p className="text-xs text-muted-foreground">Your planning companion</p>
-        </div>
-      </div>
-      <div className="space-y-3 p-4">
-        <Bubble me>What should I focus on this week?</Bubble>
-        <Bubble>Your gym habit dropped to 2 of 7 last week, and “Deep Work” has been on your list for 12 days. Wednesday evening is open. Shall I add gym on Wed and Fri, and reading time on Thursday?</Bubble>
-        <Bubble me>Yes, add them.</Bubble>
-        <Bubble>Done. Gym on Wed and Fri at 6pm, reading Thu 2–4pm.</Bubble>
-        <div className="rounded-xl border bg-card px-3.5 py-2.5 text-sm text-muted-foreground">Ask AIzen about your plans…</div>
-      </div>
-    </div>
-  );
-}
-
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 const container = "mx-auto w-full max-w-6xl px-4 sm:px-6";
@@ -166,6 +36,7 @@ export function LandingPage() {
   if (user) return null;
 
   return (
+    <LazyMotion features={loadFeatures} strict>
     <div className="min-h-screen bg-background text-foreground">
       {/* ── Nav ── */}
       <header className={cn(
@@ -216,59 +87,28 @@ export function LandingPage() {
               <p className="mt-4 text-sm text-muted-foreground">Free to use · No credit card · English and Türkçe</p>
             </div>
 
-            <div className="relative mx-auto w-full max-w-sm lg:max-w-md">
-              <TodayMockup />
-              <div className="-mt-6 ml-auto w-[85%] translate-x-2 sm:translate-x-6">
-                <AizenNote />
-              </div>
-            </div>
+            <HeroDemo />
           </div>
         </section>
 
         {/* ── How it fits together ── */}
-        <section id="how" className="border-y bg-card py-16 md:py-20">
-          <div className={container}>
-            <h2 className="max-w-xl font-display text-3xl font-semibold leading-tight md:text-4xl">
-              From the life you want to what you do today
-            </h2>
-            <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {LADDER.map(({ Icon, label, text }, i) => (
-                <li key={label} className="relative rounded-xl border bg-background p-5">
-                  <span className="absolute right-4 top-4 font-display text-3xl font-semibold text-muted-foreground/25">{i + 1}</span>
-                  <h3 className="flex items-center gap-2 font-semibold">
-                    <Icon className="h-5 w-5 text-primary" aria-hidden />
-                    {label}
-                  </h3>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{text}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
+        <ZoomStory />
 
         {/* ── Features ── */}
-        <section id="features" className="py-16 md:py-24">
+        <section id="features" className="defer-paint [--h:2200px] md:[--h:1360px] lg:[--h:1330px] py-16 md:py-24">
           <div className={container}>
-            <h2 className="max-w-xl font-display text-3xl font-semibold leading-tight md:text-4xl">
+            <Reveal as="h2" className="max-w-xl font-display text-3xl font-semibold leading-tight md:text-4xl">
               Small daily rituals, one calm place
-            </h2>
-            <div className="mt-10 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURES.map(({ Icon, title, text }) => (
-                <div key={title}>
-                  <Icon className="h-6 w-6 text-primary" aria-hidden />
-                  <h3 className="mt-3 text-lg font-semibold">{title}</h3>
-                  <p className="mt-1.5 leading-relaxed text-muted-foreground">{text}</p>
-                </div>
-              ))}
-            </div>
+            </Reveal>
+            <FeatureCards />
           </div>
         </section>
 
         {/* ── AIzen ── */}
-        <section id="aizen" className="border-y bg-sunken py-16 md:py-24">
+        <section id="aizen" className="defer-paint [--h:1190px] md:[--h:1040px] lg:[--h:690px] border-y bg-sunken py-16 md:py-24">
           <div className={cn(container, "grid items-center gap-12 lg:grid-cols-2 lg:gap-16")}>
             <div>
-              <h2 className="font-display text-3xl font-semibold leading-tight md:text-4xl">Meet AIzen</h2>
+              <Reveal as="h2" className="font-display text-3xl font-semibold leading-tight md:text-4xl">Meet AIzen</Reveal>
               <p className="mt-4 max-w-lg text-lg leading-relaxed text-muted-foreground">
                 AIzen knows your tasks, goals, habits and history. Ask it to review your week, suggest priorities, or think
                 a decision through, and it answers from <em className="font-display text-foreground">your actual plan</em>, not generic advice.
@@ -289,14 +129,14 @@ export function LandingPage() {
                 ))}
               </ul>
             </div>
-            <ChatMockup />
+            <ChatDemo />
           </div>
         </section>
 
         {/* ── Open source ── */}
         <section id="open-source" className="py-16 md:py-20">
           <div className={cn(container, "max-w-xl text-center")}>
-            <h2 className="font-display text-3xl font-semibold">Free and open source</h2>
+            <Reveal as="h2" className="font-display text-3xl font-semibold">Free and open source</Reveal>
             <p className="mt-3 leading-relaxed text-muted-foreground">
               Life Planner is free to use and the code is on GitHub. Host it yourself, fork it, or contribute a feature.
             </p>
@@ -311,7 +151,7 @@ export function LandingPage() {
         {/* ── CTA ── */}
         <section className={cn(container, "pb-16 md:pb-24")}>
           <div className="rounded-3xl bg-primary px-6 py-14 text-center text-primary-foreground md:py-16">
-            <h2 className="text-balance font-display text-4xl font-semibold leading-tight md:text-5xl">Start planning today.</h2>
+            <Reveal as="h2" className="text-balance font-display text-4xl font-semibold leading-tight md:text-5xl">Start planning today.</Reveal>
             <p className="mx-auto mt-3 max-w-md text-lg opacity-85">Your goals deserve a system you'll actually open every morning.</p>
             <Button asChild size="lg" variant="secondary" className="mt-8 rounded-full">
               <Link to="/register">Create your free account <ArrowRight className="h-4 w-4" aria-hidden /></Link>
@@ -335,5 +175,6 @@ export function LandingPage() {
         </div>
       </footer>
     </div>
+    </LazyMotion>
   );
 }
