@@ -1,36 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
-import { format, formatDistanceToNowStrict, parseISO } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { RefreshCw, ShieldCheck, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/state";
 import { Columns, Stat } from "@/components/admin/charts";
+import { useAdminText } from "@/components/admin/text";
 import { adminApi, type SecurityOverview, type Severity } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const RANGES = [
-  { hours: 24, label: "24 hours" },
-  { hours: 24 * 7, label: "7 days" },
-  { hours: 24 * 30, label: "30 days" },
+  { hours: 24, label: "nHours", n: 24 },
+  { hours: 24 * 7, label: "nDays", n: 7 },
+  { hours: 24 * 30, label: "nDays", n: 30 },
 ] as const;
 
-/** What each event kind means, in plain words. */
-const KIND_LABELS: Record<string, string> = {
-  probe: "Attack probe",
-  origin_blocked: "Cross-site request blocked",
-  admin_denied: "Admin access denied",
-  account_locked: "Account locked (password guessing)",
-  takeover_blocked: "Account takeover blocked",
-  login_failed: "Failed login",
-  rate_limited: "Rate limited",
-  body_too_large: "Oversized request",
-  unknown_route: "Unknown API path",
-  login_unverified: "Login before email confirmed",
-  signup: "Sign-up",
-  email_verified: "Email confirmed",
-  admin_action: "Admin action",
-};
-const kindLabel = (k: string) => KIND_LABELS[k] ?? k;
+const KINDS = [
+  "probe", "origin_blocked", "admin_denied", "account_locked", "takeover_blocked", "login_failed", "rate_limited",
+  "body_too_large", "unknown_route", "login_unverified", "signup", "email_verified", "admin_action",
+] as const;
 
 const SEV_STYLE: Record<Severity, string> = {
   high: "bg-danger-soft text-danger",
@@ -39,14 +27,14 @@ const SEV_STYLE: Record<Severity, string> = {
 };
 
 function SevBadge({ sev }: { sev: Severity }) {
+  const { named } = useAdminText();
   return (
-    <span className={cn("rounded px-2 py-0.5 text-[11px] font-semibold uppercase", SEV_STYLE[sev])}>{sev}</span>
+    <span className={cn("rounded px-2 py-0.5 text-[11px] font-semibold uppercase", SEV_STYLE[sev])}>{named("sev", sev)}</span>
   );
 }
 
-const ago = (iso: string) => formatDistanceToNowStrict(parseISO(iso), { addSuffix: true });
-
 export function SecurityPanel() {
+  const { at, named, day, dayHour, dayMinute, daySecond, ago } = useAdminText();
   const [hours, setHours] = useState<number>(24);
   const [kind, setKind] = useState<string>("");
   const [ip, setIp] = useState<string>("");
@@ -67,7 +55,7 @@ export function SecurityPanel() {
 
   useEffect(() => { load(); }, [load]);
 
-  const fmt = (iso: string) => format(parseISO(iso), data?.bucket === "hour" ? "MMM d HH:00" : "MMM d");
+  const fmt = (iso: string) => (data?.bucket === "hour" ? dayHour(iso) : day(iso));
   const tot = (k: string) => data?.totals[k] ?? 0;
   const filtered = Boolean(kind || ip || severity);
 
@@ -75,10 +63,10 @@ export function SecurityPanel() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Suspicious requests seen by the backend. Request metadata only (IP, path, user agent, the email typed); never passwords or content. Kept 90 days.
+          {at("securityIntro")}
         </p>
         <div className="flex items-center gap-2">
-          <div role="group" aria-label="Time range" className="inline-flex rounded-lg border bg-card p-0.5">
+          <div role="group" aria-label={at("timeRange")} className="inline-flex rounded-lg border bg-card p-0.5">
             {RANGES.map((r) => (
               <button
                 key={r.hours}
@@ -89,13 +77,13 @@ export function SecurityPanel() {
                   hours === r.hours ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                {r.label}
+                {at(r.label, { n: r.n })}
               </button>
             ))}
           </div>
           <button
             onClick={load}
-            aria-label="Refresh"
+            aria-label={at("refresh")}
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg border bg-card text-muted-foreground hover:text-foreground"
           >
             <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} aria-hidden />
@@ -103,18 +91,18 @@ export function SecurityPanel() {
         </div>
       </div>
 
-      {error && <ErrorState message={error} onRetry={load} retryLabel="Retry" />}
+      {error && <ErrorState message={error} onRetry={load} retryLabel={at("retry")} />}
 
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {data ? (
           <>
-            <Stat label="High severity" value={data.by_severity.high} hint="probes, blocked, lockouts" />
-            <Stat label="Attack probes" value={tot("probe")} hint=".env, ../, scanners" />
-            <Stat label="Failed logins" value={tot("login_failed")} hint={tot("account_locked") ? `${tot("account_locked")} lockouts` : undefined} />
-            <Stat label="Rate limited" value={tot("rate_limited")} />
-            <Stat label="Sign-ups" value={tot("signup")} hint={`${tot("email_verified")} confirmed`} />
-            <Stat label="Suspicious IPs" value={data.unique_ips} />
+            <Stat label={at("highSeverity")} value={data.by_severity.high} hint={at("highSeverityHint")} />
+            <Stat label={at("probes")} value={tot("probe")} hint={at("probesHint")} />
+            <Stat label={at("failedLogins")} value={tot("login_failed")} hint={tot("account_locked") ? at("lockouts", { n: tot("account_locked") }) : undefined} />
+            <Stat label={at("rateLimited")} value={tot("rate_limited")} />
+            <Stat label={at("signups")} value={tot("signup")} hint={at("nConfirmed", { n: tot("email_verified") })} />
+            <Stat label={at("suspiciousIps")} value={data.unique_ips} />
           </>
         ) : (
           Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-[92px]" />)
@@ -124,12 +112,12 @@ export function SecurityPanel() {
       {/* Sign-up bursts: the pattern of the Nov 11 attack */}
       {data && data.signup_bursts.length > 0 && (
         <div role="alert" className="rounded-lg border border-danger bg-danger-soft px-4 py-3 text-sm">
-          <p className="font-semibold text-danger">Several sign-ups from one IP</p>
+          <p className="font-semibold text-danger">{at("burstTitle")}</p>
           <ul className="mt-1 space-y-1">
             {data.signup_bursts.map((b) => (
               <li key={b.ip}>
                 <button className="font-mono underline underline-offset-2" onClick={() => setIp(b.ip)}>{b.ip}</button>
-                {" "}created {b.signups} accounts between {format(parseISO(b.first), "MMM d HH:mm")} and {format(parseISO(b.last), "HH:mm")}:{" "}
+                {" "}{at("burstBody", { n: b.signups, from: dayMinute(b.first), to: format(parseISO(b.last), "HH:mm") })}{" "}
                 <span className="text-muted-foreground">{b.emails.join(", ")}</span>
               </li>
             ))}
@@ -140,21 +128,21 @@ export function SecurityPanel() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">High-severity events</CardTitle>
+            <CardTitle className="text-base">{at("highEvents")}</CardTitle>
           </CardHeader>
           <CardContent>
             {data ? (
-              <Columns data={data.series.map((s) => ({ day: s.t, value: s.high }))} unit="high-severity events" fmt={fmt} tone="danger" />
+              <Columns data={data.series.map((s) => ({ day: s.t, value: s.high }))} unit={at("highEventsUnit")} fmt={fmt} tone="danger" />
             ) : <Skeleton className="h-40" />}
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Warnings</CardTitle>
+            <CardTitle className="text-base">{at("warnings")}</CardTitle>
           </CardHeader>
           <CardContent>
             {data ? (
-              <Columns data={data.series.map((s) => ({ day: s.t, value: s.warn }))} unit="warnings" fmt={fmt} />
+              <Columns data={data.series.map((s) => ({ day: s.t, value: s.warn }))} unit={at("warningsUnit")} fmt={fmt} />
             ) : <Skeleton className="h-40" />}
           </CardContent>
         </Card>
@@ -163,23 +151,23 @@ export function SecurityPanel() {
       {/* Top IPs */}
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-base">Most suspicious IPs</CardTitle>
-          <p className="text-xs text-muted-foreground">Click an IP to see only its events below.</p>
+          <CardTitle className="text-base">{at("topIps")}</CardTitle>
+          <p className="text-xs text-muted-foreground">{at("topIpsHint")}</p>
         </CardHeader>
         <CardContent className="p-0 sm:p-0">
           {!data ? <div className="p-4"><Skeleton className="h-40" /></div> : data.top_ips.length === 0 ? (
-            <div className="p-4"><EmptyState icon={ShieldCheck} title="Nothing suspicious in this period" /></div>
+            <div className="p-4"><EmptyState icon={ShieldCheck} title={at("nothingSuspicious")} /></div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-sm">
                 <thead className="border-y bg-sunken/50 text-left text-xs text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2 font-medium">IP</th>
-                    <th className="px-3 py-2 text-right font-medium">Events</th>
-                    <th className="px-3 py-2 text-right font-medium">High</th>
-                    <th className="px-3 py-2 font-medium">What it did</th>
-                    <th className="px-3 py-2 font-medium">Emails tried</th>
-                    <th className="px-3 py-2 font-medium">Last seen</th>
+                    <th className="px-3 py-2 text-right font-medium">{at("events")}</th>
+                    <th className="px-3 py-2 text-right font-medium">{at("high")}</th>
+                    <th className="px-3 py-2 font-medium">{at("whatItDid")}</th>
+                    <th className="px-3 py-2 font-medium">{at("emailsTried")}</th>
+                    <th className="px-3 py-2 font-medium">{at("lastSeen")}</th>
                   </tr>
                 </thead>
                 <tbody className="tabular-nums">
@@ -194,7 +182,7 @@ export function SecurityPanel() {
                       <td className="px-3 py-2">
                         <div className="flex flex-wrap gap-1">
                           {r.kinds.map((k) => (
-                            <span key={k} className="rounded bg-sunken px-1.5 py-0.5 text-xs">{kindLabel(k)}</span>
+                            <span key={k} className="rounded bg-sunken px-1.5 py-0.5 text-xs">{named("kind", k)}</span>
                           ))}
                         </div>
                       </td>
@@ -214,38 +202,38 @@ export function SecurityPanel() {
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="text-base">
-              Event log {data && <span className="font-normal text-muted-foreground">({data.events.length}{data.events.length >= 200 ? "+" : ""})</span>}
+              {at("eventLog")} {data && <span className="font-normal text-muted-foreground">({data.events.length}{data.events.length >= 200 ? "+" : ""})</span>}
             </CardTitle>
             <div className="flex flex-wrap items-center gap-2">
               {ip && (
                 <span className="inline-flex items-center gap-1 rounded-full border bg-card px-2 py-1 font-mono text-xs">
                   {ip}
-                  <button onClick={() => setIp("")} aria-label="Clear IP filter"><X className="h-3 w-3" aria-hidden /></button>
+                  <button onClick={() => setIp("")} aria-label={at("clearIp")}><X className="h-3 w-3" aria-hidden /></button>
                 </span>
               )}
               <select
                 value={severity}
                 onChange={(e) => setSeverity(e.target.value as Severity | "")}
-                aria-label="Filter by severity"
+                aria-label={at("filterSeverity")}
                 className="h-9 rounded-lg border bg-background px-2 text-sm"
               >
-                <option value="">All severities</option>
-                <option value="high">High</option>
-                <option value="warn">Warning</option>
-                <option value="info">Info</option>
+                <option value="">{at("allSeverities")}</option>
+                <option value="high">{at("sev.high")}</option>
+                <option value="warn">{at("sev.warn")}</option>
+                <option value="info">{at("sev.info")}</option>
               </select>
               <select
                 value={kind}
                 onChange={(e) => setKind(e.target.value)}
-                aria-label="Filter by event type"
+                aria-label={at("filterKind")}
                 className="h-9 rounded-lg border bg-background px-2 text-sm"
               >
-                <option value="">All event types</option>
-                {Object.keys(KIND_LABELS).map((k) => <option key={k} value={k}>{kindLabel(k)}</option>)}
+                <option value="">{at("allKinds")}</option>
+                {KINDS.map((k) => <option key={k} value={k}>{named("kind", k)}</option>)}
               </select>
               {filtered && (
                 <button onClick={() => { setIp(""); setKind(""); setSeverity(""); }} className="text-sm text-primary hover:underline">
-                  Clear filters
+                  {at("clearFilters")}
                 </button>
               )}
             </div>
@@ -253,27 +241,27 @@ export function SecurityPanel() {
         </CardHeader>
         <CardContent className="p-0 sm:p-0">
           {!data ? <div className="p-4"><Skeleton className="h-64" /></div> : data.events.length === 0 ? (
-            <div className="p-4"><EmptyState icon={ShieldCheck} title="No events match" /></div>
+            <div className="p-4"><EmptyState icon={ShieldCheck} title={at("noEvents")} /></div>
           ) : (
             <div className="max-h-[32rem] overflow-auto">
               <table className="w-full min-w-[900px] text-sm">
                 <thead className="sticky top-0 border-y bg-card text-left text-xs text-muted-foreground">
                   <tr>
-                    <th className="px-3 py-2 font-medium">Time (local)</th>
-                    <th className="px-3 py-2 font-medium">Event</th>
+                    <th className="px-3 py-2 font-medium">{at("time")}</th>
+                    <th className="px-3 py-2 font-medium">{at("event")}</th>
                     <th className="px-3 py-2 font-medium">IP</th>
-                    <th className="px-3 py-2 font-medium">Request</th>
-                    <th className="px-3 py-2 font-medium">Email / detail</th>
+                    <th className="px-3 py-2 font-medium">{at("request")}</th>
+                    <th className="px-3 py-2 font-medium">{at("emailDetail")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.events.map((e) => (
                     <tr key={e.id} className="border-b align-top">
                       <td className="whitespace-nowrap px-3 py-1.5 tabular-nums text-muted-foreground" title={e.created_at}>
-                        {format(parseISO(e.created_at), "MMM d HH:mm:ss")}
+                        {daySecond(e.created_at)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-1.5">
-                        <SevBadge sev={e.severity} /> <span className="ml-1">{kindLabel(e.kind)}</span>
+                        <SevBadge sev={e.severity} /> <span className="ml-1">{named("kind", e.kind)}</span>
                       </td>
                       <td className="px-3 py-1.5">
                         <button className="font-mono text-xs text-primary hover:underline" onClick={() => setIp(e.ip)}>{e.ip}</button>
@@ -283,7 +271,7 @@ export function SecurityPanel() {
                           {e.method} {e.path}
                         </code>
                         <span className="block truncate text-xs text-muted-foreground" title={e.user_agent ?? undefined}>
-                          {e.status ?? "—"} · {e.user_agent ?? "no user agent"}
+                          {e.status ?? "—"} · {e.user_agent ?? at("noUserAgent")}
                         </span>
                       </td>
                       <td className="max-w-[16rem] px-3 py-1.5 text-xs">

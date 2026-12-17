@@ -63,6 +63,7 @@ export function StatusPill({ status }: { status: string }) {
 }
 
 function StarRating({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const { t } = useI18n();
   const [hover, setHover] = useState(0);
   return (
     <div className="flex gap-1">
@@ -74,7 +75,7 @@ function StarRating({ value, onChange }: { value: number; onChange: (v: number) 
           onMouseEnter={() => setHover(n)}
           onMouseLeave={() => setHover(0)}
           className="transition-transform hover:scale-110 active:scale-95"
-          aria-label={`${n} star${n !== 1 ? "s" : ""}`}
+          aria-label={t("tracking.starCount", { n })}
         >
           <Star
             className={`h-7 w-7 transition-colors ${

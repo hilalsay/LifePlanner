@@ -1,22 +1,26 @@
+import { Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { PreferencesProvider } from "@/contexts/PreferencesContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
-import { Layout } from "@/components/layout/Layout";
 import { LandingPage } from "@/pages/LandingPage";
-import { LoginPage } from "@/pages/LoginPage";
-import { RegisterPage } from "@/pages/RegisterPage";
-import { VerifyEmailPage } from "@/pages/VerifyEmailPage";
-import { DayView } from "@/pages/DayView";
-import { WeekView } from "@/pages/WeekView";
-import { MonthView } from "@/pages/MonthView";
-import { VisionBoard } from "@/pages/VisionBoard";
-import { HabitTracker } from "@/pages/HabitTracker";
-import { ReadingPage } from "@/pages/ReadingPage";
-import { SettingsPage } from "@/pages/SettingsPage";
-import { AdminPage } from "@/pages/AdminPage";
+import { PageLoader } from "@/components/PageLoader";
+import {
+  Layout,
+  LoginPage,
+  RegisterPage,
+  VerifyEmailPage,
+  DayView,
+  WeekView,
+  MonthView,
+  VisionBoard,
+  HabitTracker,
+  ReadingPage,
+  SettingsPage,
+  AdminPage,
+} from "@/lib/lazyPages";
 
 export default function App() {
   return (
@@ -25,6 +29,7 @@ export default function App() {
       <PreferencesProvider>
       <AuthProvider>
         <BrowserRouter>
+        <Suspense fallback={<PageLoader fullScreen />}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -47,6 +52,7 @@ export default function App() {
             </Route>
           </Route>
         </Routes>
+        </Suspense>
         </BrowserRouter>
       </AuthProvider>
       </PreferencesProvider>

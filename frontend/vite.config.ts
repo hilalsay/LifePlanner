@@ -33,7 +33,7 @@ export default defineConfig({
       workbox: {
         // Precache the built app shell; SPA routes fall back to index.html,
         // but never intercept the API — those must always hit the network.
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,webmanifest}"],
+        globPatterns: ["**/*.{js,css,html,ico,png,svg,webmanifest,woff2}"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api/],
         cleanupOutdatedCaches: true,

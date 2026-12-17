@@ -226,11 +226,12 @@ function DeadlineBadge({ task, onClick }: { task: DailyTask; onClick?: () => voi
   if (loggedLate(task)) {
     // Logged after the fact: show the time neutrally instead of a red "overdue".
     const dl = deadlineDate(task)!;
+    const text = task.deadline_time ? format(dl, "p", { locale }) : format(dl, "d MMM", { locale });
     return (
-      <button type="button" onClick={onClick} title={t("day.editDeadline")} aria-label={t("day.editDeadline")}
+      <button type="button" onClick={onClick} title={t("day.editDeadline")} aria-label={`${text}, ${t("day.editDeadline")}`}
         className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-muted-foreground hover:underline">
         <Clock className="h-3 w-3" aria-hidden />
-        {task.deadline_time ? format(dl, "p", { locale }) : format(dl, "d MMM", { locale })}
+        {text}
       </button>
     );
   }
@@ -241,7 +242,7 @@ function DeadlineBadge({ task, onClick }: { task: DailyTask; onClick?: () => voi
       type="button"
       onClick={onClick}
       className={cn("inline-flex items-center gap-1 rounded-md text-xs font-semibold hover:underline", STATUS_CLASSES[info.status])}
-      title={t("day.editDeadline")} aria-label={t("day.editDeadline")}
+      title={t("day.editDeadline")} aria-label={`${info.text}, ${t("day.editDeadline")}`}
     >
       <Clock className="h-3 w-3" aria-hidden />
       {info.text}

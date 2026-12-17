@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { Suspense, useState, useEffect } from "react";
 import { Outlet, useLocation, useSearchParams } from "react-router-dom";
 import { toDateString } from "@/lib/utils";
 import { Sidebar } from "./Sidebar";
@@ -6,7 +6,9 @@ import { MobileDrawer } from "./MobileDrawer";
 import { BottomNav } from "./BottomNav";
 import { TopBar } from "./TopBar";
 import { AssistantPanel } from "@/components/chat/AssistantPanel";
+import { PageLoader } from "@/components/PageLoader";
 import { useI18n } from "@/contexts/LanguageContext";
+import { preloadPages } from "@/lib/lazyPages";
 
 const TITLE_PATHS = new Set([
   "/today", "/week", "/month", "/vision", "/habits", "/reading", "/settings",
@@ -18,11 +20,13 @@ export function Layout() {
   const { t } = useI18n();
   // /today?date=… shows another day: call it "Day", not "Today".
   const otherDay = pathname === "/today" && !!searchParams.get("date") && searchParams.get("date") !== toDateString(new Date());
-  const title = pathname === "/admin" ? "Admin"
+  const title = pathname === "/admin" ? t("nav.admin")
     : otherDay ? t("title.day")
     : TITLE_PATHS.has(pathname) ? t(`title.${pathname}`) : t("title.default");
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  useEffect(preloadPages, []);
 
   // Keep the browser tab title in sync with the page.
   useEffect(() => {
@@ -57,7 +61,9 @@ export function Layout() {
         />
         <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto px-4 pb-24 pt-4 outline-none md:px-8 md:pb-10 md:pt-6">
           <div key={pathname} className="animate-fade-in">
-            <Outlet />
+            <Suspense fallback={<PageLoader />}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
         <BottomNav />

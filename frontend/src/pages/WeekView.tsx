@@ -279,18 +279,18 @@ export function WeekView() {
             <Link
               key={ds}
               to={isToday ? "/today" : `/today?date=${ds}`}
-              aria-label={`${format(day, "EEEE d MMMM", { locale })}: ${t("common.doneCount", { done, total: list.length })}`}
               className={cn(
                 "flex min-w-0 flex-col items-center rounded-lg border px-1 py-2 text-xs transition-colors hover:border-primary/50 hover:bg-accent",
                 isToday ? "border-primary bg-primary-soft font-semibold text-primary" : "bg-card text-muted-foreground",
               )}
             >
-              <span>{format(day, "EEE", { locale })}</span>
-              <span className="text-base font-semibold text-foreground">{format(day, "d", { locale })}</span>
+              <span>{format(day, "EEE", { locale })}</span>{" "}
+              <span className="text-base font-semibold text-foreground">{format(day, "d", { locale })}</span>{" "}
               <span className="mt-1 h-4 tabular-nums">
                 {list.length > 0 && (
                   <span className={cn("rounded-full px-1.5 text-[11px] font-semibold", done === list.length ? "bg-success-soft text-success" : "bg-secondary text-secondary-foreground")}>
-                    {done}/{list.length}
+                    <span aria-hidden>{done}/{list.length}</span>
+                    <span className="sr-only">{t("common.doneCount", { done, total: list.length })}</span>
                   </span>
                 )}
               </span>

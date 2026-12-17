@@ -45,7 +45,7 @@ export function TopBar({ title, assistantOpen, onToggleAssistant, onOpenMenu }: 
           variant={assistantOpen ? "default" : "outline"}
           onClick={onToggleAssistant}
           aria-pressed={assistantOpen}
-          title={t("topbar.assistant")} aria-label={t("topbar.assistant")}
+          title={t("topbar.assistant")} aria-label={`AIzen, ${t("topbar.assistant")}`}
           className={cn("ml-1 h-10 gap-1.5 rounded-full px-3.5")}
         >
           <Sparkles className="h-4 w-4" aria-hidden />

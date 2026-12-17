@@ -6,7 +6,7 @@ import { BOTTOM_NAV } from "./nav";
 export function BottomNav() {
   const { t } = useI18n();
   return (
-    <nav aria-label="Primary" className="pb-safe fixed inset-x-0 bottom-0 z-50 border-t bg-card/95 backdrop-blur md:hidden">
+    <nav aria-label={t("nav.main")} className="pb-safe fixed inset-x-0 bottom-0 z-50 border-t bg-card/95 backdrop-blur md:hidden">
       <ul className="flex h-16 items-stretch justify-around px-1">
         {BOTTOM_NAV.map(({ to, icon: Icon, key }) => (
           <li key={to} className="flex-1">

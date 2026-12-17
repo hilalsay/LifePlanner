@@ -1,10 +1,7 @@
 import { useState } from "react";
-import { format, parseISO } from "date-fns";
 import { Card } from "@/components/ui/card";
+import { useAdminText } from "@/components/admin/text";
 import { cn } from "@/lib/utils";
-
-const dayLabel = (iso: string) => format(parseISO(iso), "MMM d");
-
 
 export function Stat({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
   return (
@@ -18,7 +15,7 @@ export function Stat({ label, value, hint }: { label: string; value: number | st
 
 /** Single-series column chart with a hover readout. */
 export function Columns({
-  data, unit, height = 120, fmt = dayLabel, tone = "primary",
+  data, unit, height = 120, fmt: fmtProp, tone = "primary",
 }: {
   data: { day: string; value: number }[];
   unit: string;
@@ -27,6 +24,8 @@ export function Columns({
   fmt?: (iso: string) => string;
   tone?: "primary" | "danger";
 }) {
+  const { at, day } = useAdminText();
+  const fmt = fmtProp ?? day;
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...data.map((d) => d.value));
   const total = data.reduce((s, d) => s + d.value, 0);
@@ -37,12 +36,12 @@ export function Columns({
         {shown ? (
           <><span className="font-semibold text-foreground">{shown.value}</span> {unit} · {fmt(shown.day)}</>
         ) : (
-          <>Peak <span className="font-semibold text-foreground">{max === 1 && total === 0 ? 0 : max}</span> · hover a column</>
+          <>{at("peak")} <span className="font-semibold text-foreground">{max === 1 && total === 0 ? 0 : max}</span> · {at("hoverColumn")}</>
         )}
       </p>
       <div
         role="img"
-        aria-label={`${unit}: ${data.length} buckets, total ${total}, peak ${max}`}
+        aria-label={at("chartLabel", { unit, n: data.length, total, max })}
         className="relative flex items-end gap-[2px] border-b border-border"
         style={{ height }}
         onMouseLeave={() => setHover(null)}

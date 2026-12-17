@@ -25,7 +25,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <span className="font-display text-lg font-semibold">Life Planner</span>
       </div>
 
-      <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-4">
+      <nav aria-label={t("nav.main")} className="flex-1 overflow-y-auto px-3 pb-4">
         {NAV_GROUPS.map((group) => (
           <div key={group.key} className="mt-4 first:mt-2">
             <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">
@@ -53,7 +53,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         {user?.is_admin && (
           <NavLink to="/admin" onClick={onNavigate} className={linkClass}>
             <ShieldCheck className="h-[18px] w-[18px] shrink-0" aria-hidden />
-            Admin
+            {t("nav.admin")}
           </NavLink>
         )}
         {user && (
@@ -85,8 +85,9 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export function Sidebar() {
+  const { t } = useI18n();
   return (
-    <aside className="hidden h-screen w-64 shrink-0 flex-col border-r bg-card md:flex">
+    <aside aria-label={t("nav.sidebar")} className="hidden h-screen w-64 shrink-0 flex-col border-r bg-card md:flex">
       <SidebarContent />
     </aside>
   );

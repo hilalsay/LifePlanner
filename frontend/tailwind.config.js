@@ -42,8 +42,8 @@ export default {
         info: { DEFAULT: "hsl(var(--info))", soft: "hsl(var(--info-soft))" },
       },
       fontFamily: {
-        sans: ['"Figtree"', "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        display: ['"Newsreader"', "ui-serif", "Georgia", "serif"],
+        sans: ['"Figtree"', '"Figtree Fallback"', "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        display: ['"Newsreader"', '"Newsreader Fallback"', "ui-serif", "Georgia", "serif"],
       },
       boxShadow: {
         xs: "0 1px 2px hsl(var(--shadow-color) / 0.05)",

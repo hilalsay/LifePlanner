@@ -57,9 +57,9 @@ export function MobileDrawer({ open, onClose }: MobileDrawerProps) {
         aria-label={t("nav.menu")}
         tabIndex={-1}
         className={cn(
-          "fixed inset-y-0 left-0 z-[60] flex w-72 max-w-[82%] flex-col border-r bg-card shadow-lg",
+          "fixed inset-y-0 left-0 z-[60] flex w-72 max-w-[82%] flex-col border-r bg-card",
           "transition-transform duration-200 ease-out",
-          open ? "translate-x-0" : "-translate-x-full"
+          open ? "translate-x-0 shadow-lg" : "-translate-x-full"
         )}
       >
         <button

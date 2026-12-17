@@ -27,10 +27,11 @@ export function VerifyEmailPage() {
   }, []);
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-background px-4">
+    <main className="relative flex min-h-screen items-center justify-center bg-background px-4">
       <div className="absolute right-4 top-4">
         <LanguageToggle />
       </div>
+      <h1 className="sr-only">Life Planner</h1>
       <Card className="w-full max-w-md">
         <CardContent className="space-y-4 pt-6 text-center" role="status" aria-live="polite">
           {failed ? (
@@ -48,6 +49,6 @@ export function VerifyEmailPage() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </main>
   );
 }

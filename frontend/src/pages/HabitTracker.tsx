@@ -157,7 +157,7 @@ export function HabitTracker() {
                   <th className="w-10 pb-2 text-center text-xs font-medium text-muted-foreground" title={t("habits.streak")}>
                     <Flame className="mx-auto h-4 w-4 text-warning" aria-label={t("habits.streak")} />
                   </th>
-                  <th className="w-8 pb-2" />
+                  <th className="w-8 pb-2"><span className="sr-only">{t("habits.options")}</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y">

@@ -13,7 +13,7 @@ import { type Lang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 
-const PROVIDER_NAME: Record<string, string> = { google: "Google", github: "GitHub", email: "e-posta" };
+const PROVIDER_NAME: Record<string, string> = { google: "Google", github: "GitHub" };
 
 export function SettingsPage() {
   const { theme, toggle } = useTheme();
@@ -277,7 +277,7 @@ export function SettingsPage() {
         <CardContent className="space-y-3">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <UserIcon className="h-4 w-4" />
-            {t("settings.signedInWith", { provider: PROVIDER_NAME[user?.provider ?? "email"] ?? user?.provider ?? "" })}
+            {t("settings.signedInWith", { provider: !user?.provider || user.provider === "email" ? t("settings.providerEmail") : PROVIDER_NAME[user.provider] ?? user.provider })}
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={logout}>

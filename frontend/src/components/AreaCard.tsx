@@ -90,7 +90,7 @@ export function AreaCard({ area, goals, selected, onSelect, onUpdate, onDelete }
                         ? "ring-2 ring-offset-2 ring-foreground ring-offset-background"
                         : ""
                     }`}
-                    aria-label={`Set color ${c}`}
+                    aria-label={t("area.setColor", { color: c })}
                   />
                 ))}
                 {/* Custom color */}

@@ -189,7 +189,7 @@ export function MonthCalendar({ month }: { month: Date }) {
                 key={dateStr}
                 onClick={() => selectDay(dateStr)}
                 aria-label={[
-                  format(new Date(dateStr + "T00:00:00"), "PPPP", { locale }),
+                  format(new Date(dateStr + "T00:00:00"), "EEEE d MMMM yyyy", { locale }),
                   counts ? t("month.taskCount", { n: counts.open + counts.done }) : "",
                   moodLevel ? `${t("tracking.mood")}: ${t(moodLevel.labelKey)}` : "",
                 ].filter(Boolean).join(", ")}
